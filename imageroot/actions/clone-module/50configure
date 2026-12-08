@@ -41,7 +41,7 @@ if admin_password:
 
 if not request.get("replace"):
     # Same Device ID as the source: two running copies fight over the same files.
-    # Keep the clone stopped and without route until the admin saves Settings.
+    # 95keep_stopped stops the clone, it stays without route until the admin saves Settings.
     if user_domain:
         agent.bind_user_domains([user_domain])
     agent.set_env("AUTH_MODE", auth_mode)
