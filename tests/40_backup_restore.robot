@@ -99,7 +99,8 @@ Check if the device and the files survive the restore
     Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
     ${status} =    Get sync status
     Should Be Equal    ${status}[device_id]    ${device_id}
-    Should Be Equal As Integers    ${status}[folders]    1
+    # The robot folder, plus the update folder from 10_install
+    Should Be Equal As Integers    ${status}[folders]    2
     ${out} =    Instance file    /var/syncthing/data/robot/backup.txt
     Should Be Equal    ${out}    before-backup
     ${out} =    Instance file    /var/syncthing/data/robot/client.txt

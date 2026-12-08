@@ -83,6 +83,7 @@ Check if a file goes from the instance to the client
 
 Check if the status counts the client
     ${status} =    Get sync status
-    Should Be Equal As Integers    ${status}[folders]    1
+    # The robot folder, plus the update folder from 10_install
+    Should Be Equal As Integers    ${status}[folders]    2
     Should Be Equal As Integers    ${status}[devices]    1
     Should Be Equal As Integers    ${status}[connected_devices]    1

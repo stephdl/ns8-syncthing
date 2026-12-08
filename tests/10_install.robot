@@ -9,6 +9,10 @@ Enable the forge
     ...    api-cli run add-repository --data '{"name":"stephdl","url":"${FORGE_URL}","status":true}'
     ...    return_rc=True  return_stdout=False
     Should Be Equal As Integers    ${rc}  0
+    # A node keeps the repository list for an hour: read it again so the new release is seen
+    ${rc} =    Execute Command    api-cli run clean-repositories-cache
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
 
 Firewall ports
     ${out} =    Execute Command    firewall-cmd --info-service=${module_id}
@@ -115,7 +119,7 @@ Check if the settings survive the update
     Skip If    '${SCENARIO}' != 'update'    scenario is ${SCENARIO}, nothing to update
     ${config} =    Get configuration
     # Only the keys the release had: a new release may add settings
-    ${changed} =    Evaluate    [k for k in $config_before_update if $config.get(k) != $config_before_update[k]]
+    ${changed} =    Evaluate    (lambda new, old: [k for k in old if new.get(k) != old[k]])($config, $config_before_update)
     Should Be Empty    ${changed}
 
 Check if the device, the folders and the files survive the update
