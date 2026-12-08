@@ -3,6 +3,13 @@ Library    SSHLibrary
 Resource    syncthing.resource
 
 *** Keywords ***
+Enable the forge
+    # The module is published there, not in the default NS8 repositories
+    ${rc} =    Execute Command
+    ...    api-cli run add-repository --data '{"name":"stephdl","url":"${FORGE_URL}","status":true}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+
 Firewall ports
     ${out} =    Execute Command    firewall-cmd --info-service=${module_id}
     RETURN    ${out}
@@ -12,7 +19,15 @@ Create the user domain
     Configure LDAP user domain
 
 Check if syncthing is installed correctly
-    ${output}  ${rc} =    Execute Command    add-module ${IMAGE_URL} 1
+    # The update scenario starts from the release published in the forge,
+    # and moves it to the image under test once it holds data
+    IF    '${SCENARIO}' == 'update'
+        Enable the forge
+        ${image} =    Set Variable    syncthing
+    ELSE
+        ${image} =    Set Variable    ${IMAGE_URL}
+    END
+    ${output}  ${rc} =    Execute Command    add-module ${image} 1
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0
     &{output} =    Evaluate    ${output}
@@ -26,21 +41,25 @@ Check if the sync ports are open
     Should Contain    ${out}    ${config}[sync_udp_port]/udp
 
 Check if a first configuration needs a password
+    Skip If    '${SCENARIO}' == 'update'    the install scenario covers a fresh instance
     Task should fail validation    module/${module_id}/configure-module
     ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"local","user_domain":"","allowed_group":"","global_discovery":false,"relays":false,"backup_data":true}
     ...    admin_password_required
 
 Check if a weak password is refused
+    Skip If    '${SCENARIO}' == 'update'    the install scenario covers a fresh instance
     Task should fail validation    module/${module_id}/configure-module
     ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"local","admin_password":"onlylowercase","user_domain":"","allowed_group":"","global_discovery":false,"relays":false,"backup_data":true}
     ...    admin_password_too_weak
 
 Check if an unknown user domain is refused
+    Skip If    '${SCENARIO}' == 'update'    the install scenario covers a fresh instance
     Task should fail validation    module/${module_id}/configure-module
     ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"ldap","user_domain":"missing.ns8-ci.test","allowed_group":"g1","global_discovery":false,"relays":false,"backup_data":true}
     ...    user_domain_not_found
 
 Check if an unknown group is refused
+    Skip If    '${SCENARIO}' == 'update'    the install scenario covers a fresh instance
     Task should fail validation    module/${module_id}/configure-module
     ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"ldap","user_domain":"${user_domain}","allowed_group":"missing-group","global_discovery":false,"relays":false,"backup_data":true}
     ...    allowed_group_not_found
@@ -69,3 +88,64 @@ Check if the settings reach syncthing
     Should Contain    ${options}[listenAddresses]    tcp://0.0.0.0:${sync_tcp}
     ${defaults} =    Instance API    GET    /rest/config/defaults/folder
     Should Be Equal    ${defaults}[path]    /var/syncthing/data
+
+Save data before the update
+    Write instance file    /var/syncthing/data/update/marker.txt    before-update
+    Instance API    PUT    /rest/config/folders/update
+    ...    {"id":"update","label":"update","path":"/var/syncthing/data/update"}
+    ${status} =    Get sync status
+    Set Suite Variable    ${device_id_before_update}    ${status}[device_id]
+    ${key} =    Execute Command    runagent -m ${module_id} sha256sum secrets/syncthing.env
+    Set Suite Variable    ${api_key_before_update}    ${key.split()}[0]
+    ${config} =    Get configuration
+    Set Suite Variable    ${config_before_update}    ${config}
+
+Update syncthing to the image under test
+    Skip If    '${SCENARIO}' != 'update'    scenario is ${SCENARIO}, nothing to update
+    ${before} =    Module environment    IMAGE_URL
+    Should Not Be Equal    ${before}    ${IMAGE_URL}    the forge release must differ from the image under test
+    ${rc} =    Execute Command
+    ...    api-cli run update-module --data '{"force":true,"module_url":"${IMAGE_URL}","instances":["${module_id}"]}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+    ${image} =    Module environment    IMAGE_URL
+    Should Be Equal    ${image}    ${IMAGE_URL}
+
+Check if the settings survive the update
+    Skip If    '${SCENARIO}' != 'update'    scenario is ${SCENARIO}, nothing to update
+    ${config} =    Get configuration
+    # Only the keys the release had: a new release may add settings
+    ${changed} =    Evaluate    [k for k in $config_before_update if $config.get(k) != $config_before_update[k]]
+    Should Be Empty    ${changed}
+
+Check if the device, the folders and the files survive the update
+    # Right after the writes in the install scenario, after the update in the other one
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user is-active syncthing.service syncthing-app.service
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
+    ${status} =    Get sync status
+    Should Be Equal    ${status}[device_id]    ${device_id_before_update}
+    ${out} =    Instance file    /var/syncthing/data/update/marker.txt
+    Should Be Equal    ${out}    before-update
+    ${folders} =    Instance API    GET    /rest/config/folders
+    ${ids} =    Evaluate    [f['id'] for f in $folders]
+    Should Contain    ${ids}    update
+    ${key} =    Execute Command    runagent -m ${module_id} sha256sum secrets/syncthing.env
+    Should Be Equal    ${key.split()}[0]    ${api_key_before_update}
+
+Check if the admin logs in after the update
+    Login should give    admin    ${ADMIN_PASSWORD}    204
+    Login should give    admin    Wrong,Pass1    403
+
+Check if the settings still reach syncthing after the update
+    # update-module runs the apply script again: the options must stay as configured
+    ${options} =    Instance API    GET    /rest/config/options
+    Should Not Be True    ${options}[globalAnnounceEnabled]
+    Should Not Be True    ${options}[relaysEnabled]
+    Should Contain    ${options}[listenAddresses]    tcp://0.0.0.0:${sync_tcp}
+
+Check if no anonymous volume is left
+    # Releases before --image-volume=ignore created one at each start
+    ${out} =    Execute Command    runagent -m ${module_id} podman volume ls --quiet
+    Should Not Match Regexp    ${out}    (?m)^[0-9a-f]{64}$

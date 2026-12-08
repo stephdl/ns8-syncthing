@@ -8,6 +8,9 @@ Resource    ldap_providers.resource
 ${TEST_HOST}    syncthing.ns8-ci.test
 ${CURL}    curl -s -k --max-time 20 --resolve ${TEST_HOST}:443:127.0.0.1
 ${ADMIN_PASSWORD}    Ns8,Sync-Test1
+# install: the image under test on a clean node. update: the forge release, then the image under test
+${SCENARIO}    install
+${FORGE_URL}    https://forge.de-labrusse.fr/ns8/updates/
 
 *** Keywords ***
 Configure local login
@@ -60,6 +63,11 @@ Instance file
     [Arguments]    ${path}
     ${out} =    Execute Command    runagent -m ${module_id} podman exec syncthing-app cat ${path}
     RETURN    ${out}
+
+Module environment
+    [Arguments]    ${name}
+    ${out} =    Execute Command    runagent -m ${module_id} printenv ${name}
+    RETURN    ${out.strip()}
 
 Write instance file
     [Arguments]    ${path}    ${content}
