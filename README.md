@@ -1,100 +1,138 @@
-# ns8-kickstart
+# ns8-syncthing
 
-This is a template module for [NethServer 8](https://github.com/NethServer/ns8-core).
-To start a new module from it:
+[Syncthing](https://syncthing.net) continuous file synchronization for
+[NethServer 8](https://github.com/NethServer/ns8-core).
 
-1. Click on [Use this template](https://github.com/NethServer/ns8-kickstart/generate).
-   Name your repo with `ns8-` prefix (e.g. `ns8-mymodule`). 
-   Do not end your module name with a number, like ~~`ns8-baaad2`~~!
-
-1. Clone the repository, enter the cloned directory and
-   [configure your GIT identity](https://git-scm.com/book/en/v2/Getting-Started-First-Time-Git-Setup#_your_identity)
-
-1. Rename some references inside the repo:
-   ```
-   modulename=$(basename $(pwd) | sed 's/^ns8-//')
-   git mv imageroot/systemd/user/kickstart.service imageroot/systemd/user/${modulename}.service
-   git mv tests/kickstart.robot tests/${modulename}.robot
-   sed -i "s/kickstart/${modulename}/g" $(find .github/ .devcontainer/ * -type f)
-   git commit -a -m "Repository initialization"
-   ```
-
-1. Edit this `README.md` file, by replacing this section with your module
-   description
-
-1. Adjust `.github/workflows` to your needs. `clean-registry.yml` might
-   need the proper list of image names to work correctly. Unused workflows
-   can be disabled from the GitHub Actions interface.
-
-1. Commit and push your local changes
+One instance is one Syncthing device. Everyone who logs in to an instance sees
+all its folders and devices. Install one instance for each person or team that
+needs its own folders.
 
 ## Install
 
 Instantiate the module with:
 
-    add-module ghcr.io/nethserver/kickstart:latest 1
+    add-module ghcr.io/stephdl/syncthing:latest 1
 
 The output of the command will return the instance name.
 Output example:
 
-    {"module_id": "kickstart1", "image_name": "kickstart", "image_url": "ghcr.io/nethserver/kickstart:latest"}
+    {"module_id": "syncthing1", "image_name": "syncthing", "image_url": "ghcr.io/stephdl/syncthing:latest"}
+
+At install time the module:
+
+- generates the device keys and a random admin password, so the web interface never starts without a login
+- allocates three ports: the web interface (TCP, local only), the sync port (TCP) and the QUIC sync port (UDP)
+- opens the two sync ports in the node firewall
 
 ## Configure
 
-Let's assume that the kickstart instance is named `kickstart1`.
+Let's assume that the instance is named `syncthing1`.
 
-Launch `configure-module`, by setting the following parameters:
-- `<MODULE_PARAM1_NAME>`: <MODULE_PARAM1_DESCRIPTION>
-- `<MODULE_PARAM2_NAME>`: <MODULE_PARAM2_DESCRIPTION>
-- ...
+Local admin login:
 
-Example:
+    api-cli run module/syncthing1/configure-module --data - <<EOF
+    {
+      "host": "sync.example.org",
+      "lets_encrypt": false,
+      "auth_mode": "local",
+      "admin_password": "Choose,a-Strong1",
+      "user_domain": "",
+      "allowed_group": "",
+      "global_discovery": true,
+      "relays": true,
+      "backup_data": true
+    }
+    EOF
 
-    api-cli run module/kickstart1/configure-module --data '{}'
+Login with the members of one group of a user domain:
 
-The above command will:
-- start and configure the kickstart instance
-- (describe configuration process)
-- ...
+    api-cli run module/syncthing1/configure-module --data - <<EOF
+    {
+      "host": "sync.example.org",
+      "lets_encrypt": false,
+      "auth_mode": "ldap",
+      "user_domain": "example.org",
+      "allowed_group": "syncthing-users",
+      "global_discovery": true,
+      "relays": true,
+      "backup_data": true
+    }
+    EOF
 
-Send a test HTTP request to the kickstart backend service:
+Settings:
 
-    curl http://127.0.0.1/kickstart/
+- `host`: host name of the web interface. HTTP is always redirected to HTTPS.
+- `auth_mode`: `local` for the `admin` account, `ldap` for the members of
+  `allowed_group` in `user_domain`. The admin password is kept in LDAP mode,
+  so the local login can come back at any time.
+- `admin_password`: omit it to keep the current one. At least 8 characters
+  with lowercase and uppercase letters, a number and a symbol.
+- `global_discovery`: announce the device to the public discovery servers.
+- `relays`: use the public relays when a direct connection is not possible.
+- `backup_data`: include the synchronized files in the cluster backup. The
+  device keys and the configuration are always backed up.
 
-## Smarthost setting discovery
+Local discovery is always off: its broadcast port is fixed, and it would clash
+between instances.
 
-Some configuration settings, like the smarthost setup, are not part of the
-`configure-module` action input: they are discovered by looking at some
-Redis keys.  To ensure the module is always up-to-date with the
-centralized [smarthost
-setup](https://nethserver.github.io/ns8-core/core/smarthost/) every time
-kickstart starts, the command `bin/discover-smarthost` runs and refreshes
-the `state/smarthost.env` file with fresh values from Redis.
+Read the current settings, the sync ports and the domains:
 
-Furthermore if smarthost setup is changed when kickstart is already
-running, the event handler `events/smarthost-changed/10reload_services`
-restarts the main module service.
+    api-cli run module/syncthing1/get-configuration
 
-See also the `systemd/user/kickstart.service` file.
+Read the device ID and counters of the running Syncthing:
 
-This setting discovery is just an example to understand how the module is
-expected to work: it can be rewritten or discarded completely.
+    api-cli run module/syncthing1/get-sync-status
+
+## How it works
+
+The pod `syncthing` runs one container, `syncthing-app`, from the official
+`docker.io/syncthing/syncthing` image. The web interface is published on
+`127.0.0.1:TCP_PORT` for Traefik. The sync ports are published on every
+address, and Syncthing listens on the same port numbers inside the pod.
+
+Volumes:
+
+- `syncthing-config`: device keys, `config.xml` and the index database
+- `syncthing-data`: the synchronized folders. New folders default to
+  `/var/syncthing/data`. This volume can go on an additional disk.
+
+`bin/syncthing-apply-config` pushes the NS8 settings into Syncthing through its
+REST API, with the API key stored in `state/secrets/syncthing.env`. It runs from
+`configure-module`, `update-module` and the `user-domain-changed` event.
+
+LDAP login goes through the node ldapproxy. Syncthing binds as the user, then
+checks the group:
+
+- OpenLDAP (rfc2307): search the group entry for `memberUid=<user>`
+- Active Directory: search the user with `memberOf` on the group, nested groups included
+
+If the group cannot be read, the previous login rules stay. The web interface
+is never left without a login.
+
+## Backup, restore and clone
+
+The index database is left out of the backup: it changes during the copy, and
+Syncthing rebuilds it from the files after a restore.
+
+A restore keeps the device ID. A restored instance gets `lets_encrypt` off:
+enable it again in Settings. If its user domain does not exist on the target
+cluster, the login goes back to the local admin account.
+
+A clone has the same device ID as its source. Two running copies of one device
+would fight over the same files, so a clone is left stopped and without web
+route. Stop the source first, then save the Settings page of the clone with a
+new host name.
 
 ## Uninstall
 
-To uninstall the instance:
+    remove-module --no-preserve syncthing1
 
-    remove-module --no-preserve kickstart1
+The sync ports are closed in the firewall.
 
-## Running tests locally
+## Testing
 
-This module uses the NS8 standard testing infrastructure. For instructions on how to run the test suite locally, refer to the [Running tests locally](https://github.com/NethServer/ns8-github-actions/blob/v1/README.md#running-tests-locally) section of the ns8-github-actions README.
+Test the module using the `test-module.sh` script:
 
-## UI translation
+    ./test-module.sh <NODE_ADDR> ghcr.io/stephdl/syncthing:latest
 
-Translated with [Weblate](https://hosted.weblate.org/projects/ns8/).
-
-To setup the translation process:
-
-- add [GitHub Weblate app](https://docs.weblate.org/en/latest/admin/code-hosting.html#code-hosting-github-notifications) to your repository
-- add your repository to [hosted.weblate.org](https://hosted.weblate.org) or ask a NethServer developer to add it to ns8 Weblate project
+The tests are made using [Robot Framework](https://robotframework.org/)
