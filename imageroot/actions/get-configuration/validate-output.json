@@ -1,8 +1,44 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "title": "get-configuration output",
-    "$id": "http://schema.nethserver.org/kickstart/get-configuration-output.json",
-    "description": "Get kickstart configuration",
-    "examples": [],
-    "type": "object"
+    "$id": "http://schema.nethserver.org/syncthing/get-configuration-output.json",
+    "description": "Get the Syncthing instance configuration",
+    "examples": [
+        {
+            "host": "sync.example.org",
+            "lets_encrypt": true,
+            "route_configured": true,
+            "auth_mode": "ldap",
+            "admin_password_set": true,
+            "user_domain": "example.org",
+            "allowed_group": "syncthing-users",
+            "global_discovery": true,
+            "relays": true,
+            "backup_data": true,
+            "sync_tcp_port": 20002,
+            "sync_udp_port": 20001,
+            "user_domains_list": ["example.org"]
+        }
+    ],
+    "type": "object",
+    "required": [
+        "host", "lets_encrypt", "route_configured", "auth_mode", "admin_password_set",
+        "user_domain", "allowed_group", "global_discovery", "relays", "backup_data",
+        "sync_tcp_port", "sync_udp_port", "user_domains_list"
+    ],
+    "properties": {
+        "host": {"type": "string"},
+        "lets_encrypt": {"type": "boolean"},
+        "route_configured": {"type": "boolean", "description": "False on a clone until a new host is saved"},
+        "auth_mode": {"type": "string", "enum": ["local", "ldap"]},
+        "admin_password_set": {"type": "boolean"},
+        "user_domain": {"type": "string"},
+        "allowed_group": {"type": "string"},
+        "global_discovery": {"type": "boolean"},
+        "relays": {"type": "boolean"},
+        "backup_data": {"type": "boolean"},
+        "sync_tcp_port": {"type": "integer"},
+        "sync_udp_port": {"type": "integer"},
+        "user_domains_list": {"type": "array", "items": {"type": "string"}}
+    }
 }

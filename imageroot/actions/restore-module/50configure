@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import os
+import sys
+import json
+import agent
+from agent.ldapproxy import Ldapproxy
+import syncthing_module as sm
+
+request = json.load(sys.stdin)
+renv = request["environment"]
+
+admin_password = ""
+auth_mode = renv.get("AUTH_MODE") or "local"
+user_domain = renv.get("USER_DOMAIN", "")
+allowed_group = renv.get("ALLOWED_GROUP", "")
+if auth_mode == "ldap" and user_domain not in Ldapproxy().get_domains_list():
+    # The restored config.xml keeps its admin password: fall back to it
+    print(agent.SD_WARNING + f"User domain {user_domain} not found, login switched to the local admin account", file=sys.stderr)
+    auth_mode, user_domain, allowed_group = "local", "", ""
+    if renv.get("ADMIN_PASSWORD_SET") != "True":
+        # No local password was ever set: a random one keeps the GUI closed until the admin sets one
+        print(agent.SD_WARNING + "Set a new admin password in Settings", file=sys.stderr)
+        admin_password = sm.random_password()
+
+configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data={
+    "host": renv["TRAEFIK_HOST"],
+    # Never request a certificate during a restore: the admin enables it again in Settings
+    "lets_encrypt": False,
+    "auth_mode": auth_mode,
+    "user_domain": user_domain,
+    "allowed_group": allowed_group,
+    "global_discovery": renv.get("GLOBAL_DISCOVERY", "True") == "True",
+    "relays": renv.get("RELAYS_ENABLED", "True") == "True",
+    "backup_data": renv.get("BACKUP_DATA", "True") == "True",
+} | ({"admin_password": admin_password} if admin_password else {}))
+agent.assert_exp(configure_retval["exit_code"] == 0, "The configure-module subtask failed!")

@@ -1,0 +1,35 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Podman syncthing-app.service
+BindsTo=syncthing.service
+After=syncthing.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/syncthing-app.pid %t/syncthing-app.ctr-id
+# Root in a rootless container is the module user: files stay owned by it on the host and on an additional disk
+ExecStart=/usr/bin/podman run --conmon-pidfile %t/syncthing-app.pid \
+    --cidfile %t/syncthing-app.ctr-id --cgroups=no-conmon \
+    --pod-id-file %t/syncthing.pod-id --replace -d --name syncthing-app \
+    --volume syncthing-config:/var/syncthing/config:z \
+    --volume syncthing-data:/var/syncthing/data:z \
+    --env-file=%S/state/secrets/syncthing.env \
+    --env PUID=0 \
+    --env PGID=0 \
+    --env STNOUPGRADE=1 \
+    ${SYNCTHING_IMAGE} serve --no-browser --no-port-probing
+ExecStop=/usr/bin/podman stop --ignore --cidfile %t/syncthing-app.ctr-id -t 10
+ExecStopPost=/usr/bin/podman rm --ignore -f --cidfile %t/syncthing-app.ctr-id
+SyslogIdentifier=%u
+PIDFile=%t/syncthing-app.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

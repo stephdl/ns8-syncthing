@@ -1,0 +1,26 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "get-sync-status output",
+    "$id": "http://schema.nethserver.org/syncthing/get-sync-status-output.json",
+    "description": "Device ID and counters of the running Syncthing",
+    "examples": [
+        {
+            "running": true,
+            "device_id": "VTHFEFB-F6LMKUS-WNFIHNP-D5EINVJ-X3OPVPT-XNAROAX-VFG5RU4-6TWNNAG",
+            "version": "v2.1.7",
+            "folders": 2,
+            "devices": 3,
+            "connected_devices": 1
+        }
+    ],
+    "type": "object",
+    "required": ["running", "device_id", "version", "folders", "devices", "connected_devices"],
+    "properties": {
+        "running": {"type": "boolean"},
+        "device_id": {"type": "string"},
+        "version": {"type": "string"},
+        "folders": {"type": "integer"},
+        "devices": {"type": "integer"},
+        "connected_devices": {"type": "integer"}
+    }
+}

@@ -1,0 +1,16 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+set -e
+
+# Redirect any output to the journal (stderr)
+exec 1>&2
+
+systemctl --user try-restart syncthing.service syncthing-app.service
+if systemctl --user -q is-active syncthing-app.service; then
+    runagent syncthing-apply-config
+fi

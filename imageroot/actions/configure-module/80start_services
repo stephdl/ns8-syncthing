@@ -1,12 +1,22 @@
 #!/bin/bash
 
 #
-# Copyright (C) 2023 Nethesis S.r.l.
+# Copyright (C) 2026 Nethesis S.r.l.
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
-# If the control reaches this step, the service can be enabled and started
+set -e
 
-touch smarthost.env
+# Redirect any output to the journal (stderr)
+exec 1>&2
 
-systemctl --user enable --now kickstart.service
+# The pod hostname applies only when the pod is created
+running=$(podman pod inspect syncthing --format '{{.Hostname}}' 2>/dev/null || :)
+if [[ -n "${running}" && "${running}" != "${TRAEFIK_HOST}" ]]; then
+    systemctl --user stop syncthing.service
+fi
+
+systemctl --user enable syncthing.service
+systemctl --user start syncthing.service syncthing-app.service
+
+runagent syncthing-apply-config
