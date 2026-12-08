@@ -18,5 +18,9 @@ if os.getenv("AUTH_MODE") != "ldap":
 if os.getenv("USER_DOMAIN") not in {event.get("domain")} | set(event.get("domains", [])):
     sys.exit(0)
 
+# A stopped clone gets its settings when the admin saves them
+if agent.run_helper("systemctl", "--user", "-q", "is-active", "syncthing-app.service").returncode != 0:
+    sys.exit(0)
+
 # A removed domain keeps the LDAP rules: logins fail, the GUI never opens without a password
 agent.run_helper("runagent", "syncthing-apply-config")

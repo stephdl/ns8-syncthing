@@ -53,9 +53,12 @@ def apply_admin_password():
     # In LDAP mode the local password is kept ready for a switch back
     if gui.get("authMode") != "ldap":
         patch["authMode"] = "static"
-    sm.request("PATCH", "/rest/config/gui", patch)
+    try:
+        sm.request("PATCH", "/rest/config/gui", patch)
+    finally:
+        # A refused password would block every later run: the admin sets another one
+        os.unlink(sm.ADMIN_PASSWORD_FILE)
     agent.set_env("ADMIN_PASSWORD_SET", "True")
-    os.unlink(sm.ADMIN_PASSWORD_FILE)
     log("Local admin password applied")
     return True
 
@@ -121,6 +124,7 @@ def main():
     if restart and restart.get("requiresRestart"):
         log("Syncthing asks for a restart to apply the settings")
         sm.request("POST", "/rest/system/restart")
+        time.sleep(2)
         sm.wait_ready()
     return 0 if ok else 1
 

@@ -47,7 +47,7 @@ if not request.get("replace"):
     agent.set_env("AUTH_MODE", auth_mode)
     agent.set_env("USER_DOMAIN", user_domain)
     agent.set_env("ALLOWED_GROUP", allowed_group)
-    print(agent.SD_WARNING + "Cloned instance left stopped and without web route: stop the source, then set a host name in Settings", file=sys.stderr)
+    print(agent.SD_WARNING + "Cloned instance left stopped and without web route: stop the source, then set a new host name in Settings", file=sys.stderr)
     sys.exit(0)
 
 configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data=data)

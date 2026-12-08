@@ -48,8 +48,10 @@ def sync_ports():
 
 def password_is_strong(password):
     """Same rules as the NsPasswordInput strength meter in the UI."""
+    # Syncthing hashes with bcrypt, which refuses more than 72 bytes
     return bool(
         len(password) >= 8
+        and len(password.encode()) <= 72
         and re.search(r"[a-z]", password)
         and re.search(r"[A-Z]", password)
         and re.search(r"[0-9]", password)

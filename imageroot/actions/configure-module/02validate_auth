@@ -34,3 +34,10 @@ if data["auth_mode"] == "local":
 else:
     if data["user_domain"] not in Ldapproxy().get_domains_list():
         fail("user_domain", data["user_domain"], "user_domain_not_found")
+    try:
+        sm.ldap_settings(Ldapproxy().get_domain(data["user_domain"]), data["allowed_group"])
+    except sm.SyncthingError:
+        fail("allowed_group", data["allowed_group"], "allowed_group_not_found")
+    except Exception as ex:
+        # A directory outage must not block the other settings: apply-config keeps the previous rules
+        print(agent.SD_WARNING + f"Cannot check group {data['allowed_group']}: {ex}", file=sys.stderr)
