@@ -14,10 +14,13 @@ EnvironmentFile=%S/state/environment
 Restart=always
 TimeoutStopSec=70
 ExecStartPre=/bin/rm -f %t/syncthing-app.pid %t/syncthing-app.ctr-id
+# The image declares /var/syncthing as a volume: without --image-volume=ignore each start adds an
+# anonymous volume, and clone-module fails to transfer it.
 # Root in a rootless container is the module user: files stay owned by it on the host and on an additional disk
 ExecStart=/usr/bin/podman run --conmon-pidfile %t/syncthing-app.pid \
     --cidfile %t/syncthing-app.ctr-id --cgroups=no-conmon \
     --pod-id-file %t/syncthing.pod-id --replace -d --name syncthing-app \
+    --image-volume=ignore \
     --volume syncthing-config:/var/syncthing/config:z \
     --volume syncthing-data:/var/syncthing/data:z \
     --env-file=%S/state/secrets/syncthing.env \

@@ -11,6 +11,9 @@ set -e
 exec 1>&2
 
 systemctl --user try-restart syncthing.service syncthing-app.service
+
+# Versions before --image-volume=ignore left anonymous volumes: they hold nothing the module uses
+podman volume ls --quiet --filter dangling=true | grep -E '^[0-9a-f]{64}$' | xargs -r podman volume rm || :
 if systemctl --user -q is-active syncthing-app.service; then
     runagent syncthing-apply-config
 fi
