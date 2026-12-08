@@ -1,0 +1,16 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+set -e
+exec 1>&2
+
+# Keys and config with a random admin password: the GUI never starts without a login.
+# The password is never shown, the admin sets a real one in Settings.
+head -c 32 /dev/urandom | base64 | podman run --rm -i --image-volume=ignore \
+    --volume syncthing-config:/var/syncthing/config:z \
+    --env PUID=0 --env PGID=0 \
+    "${SYNCTHING_IMAGE}" generate --no-port-probing --gui-user=admin --gui-password=-

@@ -1,0 +1,124 @@
+*** Settings ***
+Library    SSHLibrary
+Resource    syncthing.resource
+
+*** Keywords ***
+The restore has run
+    # Without it the checks below would pass against the old instance
+    Should Be True    ${restored}    the restore did not complete
+
+Run the backup
+    Run task    cluster/run-backup    {"id":${backup_id}}
+    ${snapshots} =    Run task    cluster/read-backup-snapshots
+    ...    {"repository":"${repository}","path":"syncthing/${module_uuid}"}
+    Should Not Be Empty    ${snapshots}
+    ${sorted} =    Evaluate    sorted($snapshots, key=lambda s: s['timestamp'])
+    RETURN    ${sorted}[-1][id]
+
+Files in the last snapshot
+    ${out}    ${rc} =    Execute Command    runagent -m ${module_id} restic-wrapper --backup ${backup_id} ls latest
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}    0    ${out}
+    RETURN    ${out}
+
+*** Test Cases ***
+Record the instance before the backup
+    Write instance file    /var/syncthing/data/robot/backup.txt    before-backup
+    ${status} =    Get sync status
+    ${uuid} =    Execute Command    runagent -m ${module_id} printenv MODULE_UUID
+    ${node} =    Execute Command    runagent -m ${module_id} printenv NODE_ID
+    Set Suite Variable    ${device_id}    ${status}[device_id]
+    Set Suite Variable    ${module_uuid}    ${uuid.strip()}
+    Set Suite Variable    ${module_node}    ${node.strip()}
+    Set Suite Variable    ${old_module_id}    ${module_id}
+    Set Suite Variable    ${restored}    ${FALSE}
+
+Use the node local backup repository
+    # A repository URL must be unique: reuse the node's one if it exists
+    ${ip} =    Execute Command    redis-cli hget node/${module_node}/vpn ip_address
+    ${url} =    Set Variable    webdav:http://${ip.strip()}:4694
+    ${repos} =    Run task    cluster/list-backup-repositories    {}
+    ${found} =    Evaluate    [r['id'] for r in $repos['repositories'] if r['url'] == $url]
+    IF    ${found}
+        Set Suite Variable    ${repository}    ${found}[0]
+        Set Suite Variable    ${repository_created}    ${FALSE}
+    ELSE
+        ${out} =    Run task    cluster/add-backup-repository
+        ...    {"provider":"cluster","name":"syncthing-test","url":"${url}","password":"","parameters":{}}
+        Set Suite Variable    ${repository}    ${out}[id]
+        Set Suite Variable    ${repository_created}    ${TRUE}
+    END
+    # run-backup skips a disabled backup, so enable it on a far schedule
+    ${bid} =    Run task    cluster/add-backup
+    ...    {"name":"syncthing-test","instances":["${module_id}"],"repository":"${repository}","schedule":"*-12-31 03:17:00","retention":3,"enabled":true}
+    Set Suite Variable    ${backup_id}    ${bid}
+
+Check if the backup leaves out the files when asked
+    Configure local login    admin_password=${EMPTY}    backup_data=false
+    Run the backup
+    ${files} =    Files in the last snapshot
+    Should Contain    ${files}    /volumes/syncthing-config/key.pem
+    Should Contain    ${files}    /volumes/syncthing-config/config.xml
+    Should Contain    ${files}    /state/secrets/syncthing.env
+    Should Not Contain    ${files}    /volumes/syncthing-data/robot/backup.txt
+    Should Not Contain    ${files}    index-v2
+
+Back up syncthing with its files
+    Configure local login    admin_password=${EMPTY}    backup_data=true
+    ${snapshot} =    Run the backup
+    Set Suite Variable    ${snapshot}    ${snapshot}
+    ${files} =    Files in the last snapshot
+    Should Contain    ${files}    /volumes/syncthing-data/robot/backup.txt
+    Should Not Contain    ${files}    index-v2
+    # Changed after the backup: the restore must bring back the old state
+    Write instance file    /var/syncthing/data/robot/backup.txt    after-backup
+
+Restore syncthing in place
+    ${out} =    Run task    cluster/restore-module
+    ...    {"repository":"${repository}","path":"syncthing/${module_uuid}","snapshot":"${snapshot}","node":${module_node},"replace":true}
+    Should Be Equal    ${out}[module_uuid]    ${module_uuid}
+    Should Not Be Equal    ${out}[module_id]    ${old_module_id}
+    Set Global Variable    ${module_id}    ${out}[module_id]
+    Set Suite Variable    ${restored}    ${TRUE}
+    ${rc} =    Execute Command    runagent -m ${old_module_id} true
+    ...    return_rc=True    return_stdout=False
+    Should Not Be Equal As Integers    ${rc}    0    ${old_module_id} must be gone after a replace
+
+Check if the settings survive the restore
+    [Setup]    The restore has run
+    ${config} =    Get configuration
+    Should Be Equal    ${config}[host]    ${TEST_HOST}
+    Should Be Equal    ${config}[auth_mode]    local
+    Should Be True    ${config}[admin_password_set]
+    Should Be True    ${config}[backup_data]
+    Should Be True    ${config}[route_configured]
+    Should Not Be True    ${config}[lets_encrypt]
+
+Check if the device and the files survive the restore
+    [Setup]    The restore has run
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
+    ${status} =    Get sync status
+    Should Be Equal    ${status}[device_id]    ${device_id}
+    Should Be Equal As Integers    ${status}[folders]    1
+    ${out} =    Instance file    /var/syncthing/data/robot/backup.txt
+    Should Be Equal    ${out}    before-backup
+    ${out} =    Instance file    /var/syncthing/data/robot/client.txt
+    Should Be Equal    ${out}    from-client
+
+Check if the restored instance logs in
+    [Setup]    The restore has run
+    Login should give    admin    ${ADMIN_PASSWORD}    204
+    Login should give    admin    Wrong,Pass1    403
+
+Check if the restored instance opens its sync ports
+    [Setup]    The restore has run
+    ${config} =    Get configuration
+    ${out} =    Execute Command    firewall-cmd --info-service=${module_id}
+    Should Contain    ${out}    ${config}[sync_tcp_port]/tcp
+    Should Contain    ${out}    ${config}[sync_udp_port]/udp
+
+Remove the test backup
+    Run task    cluster/remove-backup    {"id":${backup_id}}
+    IF    ${repository_created}
+        Run task    cluster/remove-backup-repository    {"id":"${repository}"}
+    END

@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# The core step 90finalize starts the units the source had enabled.
+# A plain clone has the source device ID: stop it until the admin saves Settings.
+
+import json
+import sys
+import agent
+
+request = json.load(sys.stdin)
+if request.get("replace"):
+    sys.exit(0)
+
+agent.run_helper("systemctl", "--user", "disable", "--now", "syncthing.service").check_returncode()
+# Stopped while it was starting: do not list it as a failed service
+agent.run_helper("systemctl", "--user", "reset-failed", "syncthing.service", "syncthing-app.service")

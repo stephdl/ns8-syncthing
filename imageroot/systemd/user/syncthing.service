@@ -1,0 +1,37 @@
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Pod of the Syncthing instance: GUI for Traefik on localhost, sync ports on every address
+
+[Unit]
+Description=Podman syncthing.service
+Requires=syncthing-app.service
+Before=syncthing-app.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+EnvironmentFile=%S/state/environment
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/rm -f %t/syncthing.pid %t/syncthing.pod-id
+ExecStartPre=/bin/bash -c "IFS=, read -r _ sync_tcp <<< \"$${TCP_PORTS}\" && \
+    exec /usr/bin/podman pod create --infra-conmon-pidfile %t/syncthing.pid \
+    --pod-id-file %t/syncthing.pod-id \
+    --name syncthing \
+    --hostname $${TRAEFIK_HOST:-syncthing} \
+    --publish 127.0.0.1:$${TCP_PORT}:8384 \
+    --publish $${sync_tcp}:$${sync_tcp}/tcp \
+    --publish $${UDP_PORT}:$${UDP_PORT}/udp \
+    --network=slirp4netns:allow_host_loopback=true,port_handler=slirp4netns \
+    --add-host=accountprovider:10.0.2.2 \
+    --replace"
+ExecStart=/usr/bin/podman pod start --pod-id-file %t/syncthing.pod-id
+ExecStop=/usr/bin/podman pod stop --ignore --pod-id-file %t/syncthing.pod-id -t 10
+ExecStopPost=/usr/bin/podman pod rm --ignore -f --pod-id-file %t/syncthing.pod-id
+PIDFile=%t/syncthing.pid
+Type=forking
+
+[Install]
+WantedBy=default.target

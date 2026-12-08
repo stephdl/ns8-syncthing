@@ -1,8 +1,108 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "title": "configure-module input",
-    "$id": "http://schema.nethserver.org/kickstart/configure-module-input.json",
-    "description": "Configure kickstart",
-    "examples": [],
-    "type": "object"
+    "$id": "http://schema.nethserver.org/syncthing/configure-module-input.json",
+    "description": "Configure the Syncthing instance",
+    "examples": [
+        {
+            "host": "sync.example.org",
+            "lets_encrypt": true,
+            "auth_mode": "local",
+            "admin_password": "Secret,Pass1",
+            "user_domain": "",
+            "allowed_group": "",
+            "global_discovery": true,
+            "relays": true,
+            "backup_data": true
+        },
+        {
+            "host": "sync.example.org",
+            "lets_encrypt": false,
+            "auth_mode": "ldap",
+            "user_domain": "example.org",
+            "allowed_group": "syncthing-users",
+            "global_discovery": true,
+            "relays": false,
+            "backup_data": false
+        }
+    ],
+    "type": "object",
+    "required": [
+        "host",
+        "lets_encrypt",
+        "auth_mode",
+        "user_domain",
+        "allowed_group",
+        "global_discovery",
+        "relays",
+        "backup_data"
+    ],
+    "additionalProperties": false,
+    "properties": {
+        "host": {
+            "type": "string",
+            "description": "Host name of the web interface",
+            "format": "hostname",
+            "pattern": "\\."
+        },
+        "lets_encrypt": {
+            "type": "boolean",
+            "description": "Request a Let's Encrypt certificate"
+        },
+        "auth_mode": {
+            "type": "string",
+            "description": "Web interface login: local admin account or users of one group of a user domain",
+            "enum": [
+                "local",
+                "ldap"
+            ]
+        },
+        "admin_password": {
+            "type": "string",
+            "description": "New password of the local admin account, omit to keep the current one",
+            "minLength": 8,
+            "maxLength": 72
+        },
+        "user_domain": {
+            "type": "string",
+            "description": "User domain for the ldap mode, empty in local mode"
+        },
+        "allowed_group": {
+            "type": "string",
+            "description": "Group whose members can log in, for the ldap mode"
+        },
+        "global_discovery": {
+            "type": "boolean",
+            "description": "Announce the device to the public global discovery servers"
+        },
+        "relays": {
+            "type": "boolean",
+            "description": "Use the public relays when a direct connection is not possible"
+        },
+        "backup_data": {
+            "type": "boolean",
+            "description": "Include the synchronized files in the cluster backup"
+        },
+        "replace": {
+            "type": "boolean",
+            "description": "Set by restore and move: the host name belongs to the instance being replaced"
+        }
+    },
+    "if": {
+        "properties": {
+            "auth_mode": {
+                "const": "ldap"
+            }
+        }
+    },
+    "then": {
+        "properties": {
+            "user_domain": {
+                "minLength": 1
+            },
+            "allowed_group": {
+                "minLength": 1
+            }
+        }
+    }
 }

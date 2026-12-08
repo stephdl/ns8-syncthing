@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Run by the core before the cluster backup, which reads state-exclude.conf right after.
+# update-module brings back the shipped file, so the setting is written again here.
+
+import os
+import sys
+import syncthing_module as sm
+
+backup_data = os.getenv("BACKUP_DATA", "True") == "True"
+sm.write_state_exclude(backup_data)
+if not backup_data:
+    print("Synchronized files left out of the backup", file=sys.stderr)

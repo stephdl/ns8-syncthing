@@ -1,100 +1,86 @@
-# ns8-kickstart
+# ns8-syncthing
 
-This is a template module for [NethServer 8](https://github.com/NethServer/ns8-core).
-To start a new module from it:
+[Syncthing](https://syncthing.net) for [NethServer 8](https://github.com/NethServer/ns8-core).
+Syncthing keeps folders in sync between computers, phones and servers, peer to peer and
+encrypted. The NS8 instance is an always-on device the others sync with.
 
-1. Click on [Use this template](https://github.com/NethServer/ns8-kickstart/generate).
-   Name your repo with `ns8-` prefix (e.g. `ns8-mymodule`). 
-   Do not end your module name with a number, like ~~`ns8-baaad2`~~!
+One instance is one Syncthing device. Everyone who logs in to its web interface sees all its
+folders and devices. Install one instance for each person or team that needs its own folders.
 
-1. Clone the repository, enter the cloned directory and
-   [configure your GIT identity](https://git-scm.com/book/en/v2/Getting-Started-First-Time-Git-Setup#_your_identity)
+The web interface logs in with a local `admin` account, or with the members of one group of an
+NS8 user domain, OpenLDAP or Active Directory.
 
-1. Rename some references inside the repo:
-   ```
-   modulename=$(basename $(pwd) | sed 's/^ns8-//')
-   git mv imageroot/systemd/user/kickstart.service imageroot/systemd/user/${modulename}.service
-   git mv tests/kickstart.robot tests/${modulename}.robot
-   sed -i "s/kickstart/${modulename}/g" $(find .github/ .devcontainer/ * -type f)
-   git commit -a -m "Repository initialization"
-   ```
+```mermaid
+flowchart LR
+    B[Browser] -- "https://host/" --> T["Traefik :443"]
+    D1[Laptop] -- "sync TCP / QUIC" --> S
+    D2[Phone] -- "sync TCP / QUIC" --> S
+    subgraph NS8["NS8 node"]
+        T --> S["syncthing-app<br/>Syncthing"]
+        S -- "LDAP login" --> L["ldapproxy<br/>user domain"]
+    end
+```
 
-1. Edit this `README.md` file, by replacing this section with your module
-   description
+## Documentation
 
-1. Adjust `.github/workflows` to your needs. `clean-registry.yml` might
-   need the proper list of image names to work correctly. Unused workflows
-   can be disabled from the GitHub Actions interface.
+- [Admin guide](docs/admin-guide.md): install, sync ports, login modes, network, folders,
+  backup, restore, clone, troubleshooting.
+- [User guide](docs/user-guide.md): for the people who sync their files. Log in, connect a
+  device, share a folder.
+- [Architecture](docs/architecture.md): ports, container, units, volumes, settings flow, LDAP
+  login, backup, actions.
 
-1. Commit and push your local changes
+## Quick start
 
-## Install
+```sh
+add-module ghcr.io/stephdl/syncthing:latest 1
+```
 
-Instantiate the module with:
+The synchronized files can go on an additional disk of the node, chosen at install: see the
+[Admin guide](docs/admin-guide.md#additional-disk).
 
-    add-module ghcr.io/nethserver/kickstart:latest 1
+The command prints the instance name, for example `syncthing1`. Fill in the Settings page, or:
 
-The output of the command will return the instance name.
-Output example:
+```sh
+api-cli run module/syncthing1/configure-module --data - <<'EOF'
+{
+  "host": "sync.example.org",
+  "lets_encrypt": true,
+  "auth_mode": "local",
+  "admin_password": "Choose,a-Strong1",
+  "user_domain": "",
+  "allowed_group": "",
+  "global_discovery": true,
+  "relays": true,
+  "backup_data": true
+}
+EOF
+```
 
-    {"module_id": "kickstart1", "image_name": "kickstart", "image_url": "ghcr.io/nethserver/kickstart:latest"}
+`admin_password` is required at the first configuration in local mode. Leave it out later to
+keep the current one. For the domain login, set `"auth_mode": "ldap"`, a `user_domain` and an
+`allowed_group`, and leave out `admin_password`.
 
-## Configure
+The Settings page shows the two sync ports. Forward them on your router when the node is behind
+one.
 
-Let's assume that the kickstart instance is named `kickstart1`.
+## Known limits
 
-Launch `configure-module`, by setting the following parameters:
-- `<MODULE_PARAM1_NAME>`: <MODULE_PARAM1_DESCRIPTION>
-- `<MODULE_PARAM2_NAME>`: <MODULE_PARAM2_DESCRIPTION>
-- ...
+- Every user of an instance sees all its folders. Use one instance per person or team.
+- Folders must stay under `/var/syncthing/data`. Files elsewhere are lost at the next restart.
+- On OpenLDAP only direct members of the allowed group can log in. Active Directory accepts
+  nested groups.
+- A web session expires after 7 days without use. Each request renews it, so a session in use
+  outlives the removal of the user from the group. A restart does not end it.
+- A clone shares the device ID of its source. It stays stopped until the source is stopped and
+  the clone gets a new host name.
+- Restore and move turn Let's Encrypt off. Enable it again in Settings.
 
-Example:
+## Testing
 
-    api-cli run module/kickstart1/configure-module --data '{}'
+The Robot Framework tests in [tests/](tests/) install the module, configure the local login,
+check that the web interface refuses requests without login and accepts the admin, then remove
+the module. LDAP login, backup, restore and clone are not covered in CI.
 
-The above command will:
-- start and configure the kickstart instance
-- (describe configuration process)
-- ...
-
-Send a test HTTP request to the kickstart backend service:
-
-    curl http://127.0.0.1/kickstart/
-
-## Smarthost setting discovery
-
-Some configuration settings, like the smarthost setup, are not part of the
-`configure-module` action input: they are discovered by looking at some
-Redis keys.  To ensure the module is always up-to-date with the
-centralized [smarthost
-setup](https://nethserver.github.io/ns8-core/core/smarthost/) every time
-kickstart starts, the command `bin/discover-smarthost` runs and refreshes
-the `state/smarthost.env` file with fresh values from Redis.
-
-Furthermore if smarthost setup is changed when kickstart is already
-running, the event handler `events/smarthost-changed/10reload_services`
-restarts the main module service.
-
-See also the `systemd/user/kickstart.service` file.
-
-This setting discovery is just an example to understand how the module is
-expected to work: it can be rewritten or discarded completely.
-
-## Uninstall
-
-To uninstall the instance:
-
-    remove-module --no-preserve kickstart1
-
-## Running tests locally
-
-This module uses the NS8 standard testing infrastructure. For instructions on how to run the test suite locally, refer to the [Running tests locally](https://github.com/NethServer/ns8-github-actions/blob/v1/README.md#running-tests-locally) section of the ns8-github-actions README.
-
-## UI translation
-
-Translated with [Weblate](https://hosted.weblate.org/projects/ns8/).
-
-To setup the translation process:
-
-- add [GitHub Weblate app](https://docs.weblate.org/en/latest/admin/code-hosting.html#code-hosting-github-notifications) to your repository
-- add your repository to [hosted.weblate.org](https://hosted.weblate.org) or ask a NethServer developer to add it to ns8 Weblate project
+The [Test module](.github/workflows/test-module.yml) workflow runs them on a QEMU node after
+each image publication.

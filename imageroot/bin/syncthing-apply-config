@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Push the NS8 settings into the running Syncthing. Safe to run again at any time.
+# Order: network options, local admin, then LDAP. A failure never leaves the GUI without login.
+
+import os
+import sys
+
+import agent
+from agent.ldapproxy import Ldapproxy
+import syncthing_module as sm
+
+
+def log(message, level=""):
+    print(level + message, file=sys.stderr)
+
+
+def apply_options():
+    sync_tcp, sync_udp = sm.sync_ports()
+    # Inside the pod Syncthing listens on the same port numbers the node publishes
+    listen = [f"tcp://0.0.0.0:{sync_tcp}", f"quic://0.0.0.0:{sync_udp}"]
+    relays = os.getenv("RELAYS_ENABLED", "True") == "True"
+    if relays:
+        listen.append("dynamic+https://relays.syncthing.net/endpoint")
+    sm.request("PATCH", "/rest/config/options", {
+        "listenAddresses": listen,
+        "globalAnnounceEnabled": os.getenv("GLOBAL_DISCOVERY", "True") == "True",
+        "relaysEnabled": relays,
+        # Broadcasts on a fixed port: they clash between instances and do not leave the pod
+        "localAnnounceEnabled": False,
+        "natEnabled": False,
+        "urAccepted": -1,
+        "crashReportingEnabled": False,
+        "autoUpgradeIntervalH": 0,
+    })
+    sm.request("PATCH", "/rest/config/defaults/folder", {"path": sm.DATA_PATH})
+
+
+def apply_admin_password():
+    """Set the local admin password waiting in secrets/, if any. Return True when one is set."""
+    gui = sm.request("GET", "/rest/config/gui")
+    if not os.path.exists(sm.ADMIN_PASSWORD_FILE):
+        return os.getenv("ADMIN_PASSWORD_SET") == "True"
+    with open(sm.ADMIN_PASSWORD_FILE) as f:
+        password = f.read()
+    patch = {"user": sm.ADMIN_USER, "password": password}
+    # In LDAP mode the local password is kept ready for a switch back
+    if gui.get("authMode") != "ldap":
+        patch["authMode"] = "static"
+    try:
+        sm.request("PATCH", "/rest/config/gui", patch)
+    finally:
+        # A refused password would block every later run: the admin sets another one
+        os.unlink(sm.ADMIN_PASSWORD_FILE)
+    agent.set_env("ADMIN_PASSWORD_SET", "True")
+    log("Local admin password applied")
+    return True
+
+
+def apply_auth(admin_password_set):
+    auth_mode = os.getenv("AUTH_MODE", "local")
+    gui = sm.request("GET", "/rest/config/gui")
+    if auth_mode == "ldap":
+        user_domain = os.getenv("USER_DOMAIN", "")
+        group = os.getenv("ALLOWED_GROUP", "")
+        domain_conf = Ldapproxy().get_domain(user_domain) if user_domain else None
+        if not domain_conf or not group:
+            # Keep the current login rules: the GUI must never open without a password
+            log(f"User domain {user_domain or '(none)'} or group {group or '(none)'} not available, "
+                f"login rules left as they are ({gui.get('authMode')})", agent.SD_WARNING)
+            return False
+        # Resolve the group before touching anything: a directory outage keeps the previous rules
+        try:
+            ldap = sm.ldap_settings(domain_conf, group)
+        except Exception as ex:
+            log(f"Cannot read group {group} from {user_domain}: {ex}. Login rules left as they are", agent.SD_ERR)
+            return False
+        wanted = {
+            "address": ldap["address"],
+            "bindDN": ldap["bindDN"],
+            "searchBaseDN": ldap["searchBaseDN"],
+            "searchFilter": ldap["searchFilter"],
+        }
+        current = sm.request("GET", "/rest/config/ldap")
+        if any(current.get(k) != v for k, v in wanted.items()):
+            sm.request("PATCH", "/rest/config/ldap", wanted | {"transport": "nontls", "insecureSkipVerify": False})
+            # The GUI reads the LDAP section only when it starts: without a restart it keeps the old directory
+            restart_needed = True
+        else:
+            restart_needed = False
+        if gui.get("authMode") != "ldap":
+            sm.request("PATCH", "/rest/config/gui", {"authMode": "ldap"})
+        if restart_needed:
+            log("Restarting Syncthing to load the new LDAP settings")
+            sm.restart()
+        log(f"LDAP login enabled for group {group} of {user_domain}")
+        return True
+    if not admin_password_set:
+        # The random password from create-module still protects the GUI
+        log("No local admin password set yet, the GUI stays closed", agent.SD_WARNING)
+    if gui.get("authMode") != "static":
+        if not gui.get("user") or not gui.get("password"):
+            log("No local admin account in Syncthing, LDAP login kept", agent.SD_ERR)
+            return False
+        sm.request("PATCH", "/rest/config/gui", {"authMode": "static"})
+        log("Local admin login enabled")
+    return True
+
+
+def main():
+    sm.wait_ready()
+    apply_options()
+    admin_password_set = apply_admin_password()
+    ok = apply_auth(admin_password_set)
+    restart = sm.request("GET", "/rest/config/restart-required")
+    if restart and restart.get("requiresRestart"):
+        log("Syncthing asks for a restart to apply the settings")
+        sm.restart()
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except sm.SyncthingError as ex:
+        log(str(ex), agent.SD_ERR)
+        sys.exit(1)
