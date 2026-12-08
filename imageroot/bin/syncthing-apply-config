@@ -9,6 +9,7 @@
 # Order: network options, local admin, then LDAP. A failure never leaves the GUI without login.
 
 import os
+import re
 import sys
 
 import agent
@@ -39,6 +40,12 @@ def apply_options():
         "autoUpgradeIntervalH": 0,
     })
     sm.request("PATCH", "/rest/config/defaults/folder", {"path": sm.DATA_PATH})
+    # Without a name, other devices see the container id. Keep a name the admin chose.
+    my_id = sm.request("GET", "/rest/system/status")["myID"]
+    me = sm.request("GET", f"/rest/config/devices/{my_id}")
+    host = os.getenv("TRAEFIK_HOST", "")
+    if host and re.fullmatch(r"[0-9a-f]{12}|syncthing", me.get("name", "")):
+        sm.request("PATCH", f"/rest/config/devices/{my_id}", {"name": host})
 
 
 def apply_admin_password():

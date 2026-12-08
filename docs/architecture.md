@@ -95,7 +95,8 @@ Order and rules:
 1. Options: listen addresses (plus `dynamic+https://relays.syncthing.net/endpoint` when relays
    are on), global discovery, relays, local discovery and UPnP off, usage and crash reports
    off, auto upgrade off, default folder path `/var/syncthing/data`. With `STNOUPGRADE=1` in
-   the unit, Syncthing changes version only with a module update.
+   the unit, Syncthing changes version only with a module update. A device name that is still
+   the container id gets the host name, so other devices see a readable name.
 2. Admin password: applied from `state/secrets/admin_password`, then the file is deleted, even
    when Syncthing refuses it. `ADMIN_PASSWORD_SET` is set only after success.
 3. Login mode: the group is resolved before any change. If the directory does not answer, or
