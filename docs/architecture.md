@@ -1,0 +1,198 @@
+# Architecture
+
+This page is for developers and for administrators who debug the module.
+
+## Network
+
+```mermaid
+flowchart LR
+    B["Browser"] -- "HTTPS host name" --> T["Traefik :443"]
+    D["Other devices"] -- "sync TCP / QUIC" --> FW["Node firewall"]
+    subgraph NS8["NS8 node"]
+        T -- "127.0.0.1:TCP_PORT" --> POD
+        FW --> POD
+        subgraph POD["pod syncthing (slirp4netns)"]
+            S["syncthing-app<br/>GUI :8384<br/>sync :SYNC_TCP / :UDP_PORT"]
+        end
+        S -- "accountprovider = 10.0.2.2" --> L["ldapproxy"]
+        A["syncthing-apply-config<br/>(host)"] -- "REST + API key" --> T2["127.0.0.1:TCP_PORT"]
+    end
+    T2 --> S
+    S -. "optional" .-> G["Public discovery<br/>and relays"]
+```
+
+The module is rootless and asks the node for two TCP ports and one UDP port.
+
+| Variable | Published as | Inside the pod | Use |
+| --- | --- | --- | --- |
+| `TCP_PORT` | `127.0.0.1:TCP_PORT` | `8384` | Web interface and REST API |
+| second value of `TCP_PORTS` | every address, same number | same number | Sync over TCP |
+| `UDP_PORT` | every address, same number | same number | Sync over QUIC |
+
+Syncthing listens on the same port numbers inside the pod as outside. The addresses it
+announces to discovery then match the ports the node opens. `create-module` opens the two sync
+ports with `agent.add_public_service`, `destroy-module` closes them.
+
+The pod uses `slirp4netns` with `allow_host_loopback`: from inside the pod, `10.0.2.2` is the
+node loopback, where ldapproxy listens. The pod maps `accountprovider` to `10.0.2.2`. Its host
+name is the Syncthing host name.
+
+The GUI listens on `0.0.0.0:8384` inside the pod. Syncthing checks the `Host` header only when
+the GUI listens on a loopback address, so Traefik can forward the public host name as is.
+
+## Components
+
+| Container | Image | Role |
+| --- | --- | --- |
+| `syncthing-app` | `docker.io/syncthing/syncthing` | Syncthing, run as root inside the rootless container, so files belong to the module user on the node |
+
+The container runs with `--image-volume=ignore`. The image declares `/var/syncthing` as a
+volume: without this flag each start adds an anonymous volume, and `clone-module` fails to
+transfer it. `update-module.d/20restart` removes the anonymous volumes older versions left.
+
+### Systemd units
+
+| Unit | Role |
+| --- | --- |
+| `syncthing.service` | The pod. Requires `syncthing-app.service`. |
+| `syncthing-app.service` | Syncthing, with `STNOUPGRADE=1` and the API key from `state/secrets/syncthing.env`. |
+
+### Volumes
+
+| Volume | Path in the container | Content | Backup |
+| --- | --- | --- | --- |
+| `syncthing-config` | `/var/syncthing/config` | Device keys, `config.xml`, index database `index-v2`, which also holds the web sessions | Yes, except `index-v2` and the lock file |
+| `syncthing-data` | `/var/syncthing/data` | Synchronized folders. Can go on an additional disk. | When `backup_data` is on |
+
+## Settings flow
+
+```mermaid
+sequenceDiagram
+    participant UI as Settings page
+    participant C as configure-module
+    participant A as syncthing-apply-config
+    participant S as Syncthing REST API
+    participant L as ldapproxy
+    UI->>C: host, auth_mode, password, domain, group, toggles
+    C->>C: 01 validate host, 02 validate password, domain, group
+    C->>C: 10 save environment, pending password, state-exclude.conf
+    C->>C: 20 Traefik route, 30 bind user domain
+    C->>A: 80 start services, run apply
+    A->>S: wait for /rest/noauth/health
+    A->>S: PATCH options, default folder path
+    A->>S: PATCH gui: admin password (if pending)
+    A->>L: resolve the group
+    A->>S: PATCH ldap, authMode ldap or static
+    A->>S: POST restart when the LDAP section changed
+```
+
+`bin/syncthing-apply-config` is idempotent. It runs from `configure-module`, from
+`update-module.d/20restart` and from the `user-domain-changed` event. It talks to the REST API
+from the node, with the API key, on `127.0.0.1:TCP_PORT`.
+
+Order and rules:
+
+1. Options: listen addresses (plus `dynamic+https://relays.syncthing.net/endpoint` when relays
+   are on), global discovery, relays, local discovery and UPnP off, usage and crash reports
+   off, auto upgrade off, default folder path `/var/syncthing/data`. With `STNOUPGRADE=1` in
+   the unit, Syncthing changes version only with a module update.
+2. Admin password: applied from `state/secrets/admin_password`, then the file is deleted, even
+   when Syncthing refuses it. `ADMIN_PASSWORD_SET` is set only after success.
+3. Login mode: the group is resolved before any change. If the directory does not answer, or
+   `AUTH_MODE=ldap` has no domain or group, the previous login rules stay and the script exits
+   1. From `configure-module` that fails the task, after the environment is saved.
+
+Syncthing reads its LDAP section only when the GUI server starts. A change of that section
+alone does not restart it, so the script calls `POST /rest/system/restart`, once, then waits
+for the health check.
+
+## Login
+
+Syncthing has one login mode at a time: `static` (the `admin` account, bcrypt hash in
+`config.xml`) or `ldap`. In `ldap` mode Syncthing binds as the user, then runs a search with
+the user credentials. The login passes only when the search returns exactly one entry.
+
+| Schema | `bindDN` | `searchBaseDN` | `searchFilter` |
+| --- | --- | --- | --- |
+| OpenLDAP (`rfc2307`) | `uid=%s,ou=People,<base>` | the group entry `cn=<group>,ou=Groups,<base>` | `(&(objectClass=posixGroup)(memberUid=%s))` |
+| Active Directory | `%s@<realm>` | `<base>` | `(&(objectClass=user)(sAMAccountName=%s)(memberOf:1.2.840.113556.1.4.1941:=<group DN>))` |
+
+NS8 OpenLDAP has no `memberOf`: the search reads the group entry itself. The AD filter uses the
+matching rule for nested groups. The LDAP address is `accountprovider:<ldapproxy port>`, plain
+LDAP: ldapproxy runs on the node.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant S as Syncthing
+    participant L as ldapproxy
+    B->>S: POST /rest/noauth/auth/password
+    S->>L: bind with the bindDN of the user
+    L-->>S: ok or invalid credentials
+    S->>L: search searchBaseDN with searchFilter
+    L-->>S: entries
+    S-->>B: 204 and session cookie if one entry, else 403
+```
+
+## Secrets
+
+| File | Content | Backup |
+| --- | --- | --- |
+| `state/secrets/syncthing.env` | `STGUIAPIKEY`, the REST API key | Yes |
+| `state/secrets/admin_password` | Pending admin password, deleted once applied | No |
+
+`create-module` runs `syncthing generate` with a random admin password before the first
+start, so the GUI never runs without a login.
+
+## Backup and restore
+
+`etc/state-include.conf` lists the secrets file and the two volumes. `bin/module-dump-state`
+runs before each backup and rewrites `etc/state-exclude.conf`:
+
+- always `volumes/syncthing-config/index-v2` and `volumes/syncthing-config/syncthing.lock`
+- `volumes/syncthing-data/*` when `BACKUP_DATA` is `False`
+
+`update-module` brings back the shipped exclude file, which is why the dump step writes it
+again each time.
+
+`restore-module/06copyenv` copies the settings. `50configure` calls `configure-module` with
+`lets_encrypt` off. A missing user domain switches the login to the local account, with a
+random password when none was ever set.
+
+## Clone
+
+```mermaid
+flowchart TD
+    C["clone-module"] --> R{"replace?"}
+    R -- "yes (move)" --> CF["50configure calls configure-module"]
+    R -- "no" --> E["50configure keeps the settings, binds the domain"]
+    E --> F["core 90finalize starts the units"]
+    F --> K["95keep_stopped: disable --now, reset-failed"]
+```
+
+A clone shares the device ID of its source. A plain clone stays stopped and has no route until
+the admin saves Settings with a new host name.
+
+## Actions
+
+| Action | Role |
+| --- | --- |
+| `create-module` | Creates the API key, generates the device keys and a random admin password, opens the sync ports. |
+| `configure-module` | Validates, saves the environment, sets the route, binds the user domain, starts the services, runs the apply script. |
+| `get-configuration` | Returns the settings, the sync ports, the route state and the user domains. |
+| `get-sync-status` | Returns the device ID, the Syncthing version, the folder and device counts. |
+| `restore-module` | Restores the settings, then configures. |
+| `clone-module` | Without replace: keeps the clone stopped. With replace: configures. |
+| `destroy-module` | Closes the sync ports and releases the user domain. |
+
+`events/user-domain-changed` runs the apply script when the instance uses the changed domain
+and runs. `update-module.d/20restart` restarts the services, removes old anonymous volumes and
+runs the apply script. A failure of the apply script there is logged, not fatal.
+
+## Versions
+
+The image is pinned in [build-images.sh](../build-images.sh) and updated by Renovate:
+
+- Syncthing `2.1.7`
+
+A Syncthing major needs a manual merge: see [renovate.json](../renovate.json).

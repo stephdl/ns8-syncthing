@@ -1,0 +1,224 @@
+# Admin guide
+
+This guide is for the NS8 administrator who installs and runs Syncthing.
+
+## What an instance is
+
+One instance is one Syncthing device, with one device ID. Everyone who logs in to its web
+interface sees and manages all its folders and all its devices. There is no per-user folder
+inside an instance.
+
+Install one instance for each person or team that needs its own folders. Two instances never
+share settings, even on the same node.
+
+```mermaid
+flowchart LR
+    subgraph NS8["NS8 cluster"]
+        A["syncthing1<br/>team A"]
+        B["syncthing2<br/>team B"]
+    end
+    PA1["Laptop of Alice"] <--> A
+    PA2["Phone of Alice"] <--> A
+    PB1["Desktop of Bob"] <--> B
+```
+
+## Install
+
+```sh
+add-module ghcr.io/stephdl/syncthing:latest 1
+```
+
+The command prints the instance name, for example `syncthing1`. At install time the module:
+
+- creates the device keys, so the device ID exists from the start
+- sets a random password on the `admin` account: nobody can log in until you choose one
+- asks the node for three ports and opens two of them in the firewall
+
+| Port | Protocol | Use | Open in the firewall |
+| --- | --- | --- | --- |
+| first TCP port | TCP | Web interface, for Traefik | No, `127.0.0.1` only |
+| second TCP port | TCP | Sync connections | Yes |
+| UDP port | UDP | Sync connections over QUIC | Yes |
+
+The Settings page and the Status page show the two sync ports.
+
+### Additional disk
+
+The synchronized files can live on an additional disk of the node. When the node has one, the
+install dialog lets you choose a disk for the `syncthing-data` volume.
+
+From the command line, give the mount point of the disk:
+
+```sh
+api-cli run cluster/add-module --data '{"image":"ghcr.io/stephdl/syncthing:latest","node":1,"volumes":{"syncthing-data":"/srv/pool0"}}'
+```
+
+The choice is made when the instance is created. To move an instance to another disk, move it
+in the software center and pick the disk.
+
+## Before the first configuration
+
+Syncthing needs one host name for its web interface, for example `sync.example.org`. Create
+the DNS record before you save with Let's Encrypt. A failed request is cached as `NXDOMAIN` by
+public resolvers for up to 30 minutes.
+
+Without Let's Encrypt, Traefik serves a self-signed certificate and the browser shows a
+warning. HTTP is always redirected to HTTPS: the login sends a password.
+
+The host name is only for the web interface. Devices do not use it to sync.
+
+## Settings
+
+| Field | Meaning |
+| --- | --- |
+| Syncthing host name | Host name of the web interface. It must contain a dot and must not be used by another route. Changing it restarts the instance. |
+| Let's Encrypt | Request a certificate for the host name. |
+| Login to the web interface | **Local admin account** or **Members of a group of a user domain**. |
+| Admin password | Password of the `admin` account. Required at the first save in local mode, then leave the toggle off to keep it. From 8 characters to 72 bytes, with lowercase and uppercase letters, a number and a symbol. |
+| User domain, Allowed group | For the domain login: only the members of this group can log in. |
+| Global discovery | Announce the device to the public Syncthing discovery servers. On by default. |
+| Relays | Go through the public Syncthing relays when a direct connection fails. On by default. |
+| Include the synchronized files in the backup | On by default. See [Backup](#backup-restore-clone-and-move). |
+
+### Login
+
+```mermaid
+flowchart TD
+    L["Login page of Syncthing"] --> M{"Login mode"}
+    M -- local --> A["admin + password"]
+    M -- domain --> D["user name + domain password"]
+    D --> G{"member of the allowed group?"}
+    G -- yes --> OK["Access to all folders and devices"]
+    G -- no --> KO["Refused"]
+    A --> OK
+```
+
+Only one mode works at a time. In domain mode the `admin` account cannot log in, but its
+password is kept. Switch back to the local mode at any time, even when the user domain is
+down.
+
+The group is required in domain mode. Every member gets full control of the instance, so pick
+a small group. Nested groups count on Active Directory. On OpenLDAP only direct members count.
+
+A group change applies at the next login: Syncthing asks the directory each time. An open
+session stays valid while it is used, and expires after 7 days without a request. Syncthing
+keeps the sessions in its database, so a restart does not end them.
+
+If the user domain does not exist or the group is not in it, the save is refused. If ldapproxy
+or the directory does not answer, the settings are stored but the task fails: Syncthing keeps
+its previous login rules. Run `runagent -m syncthing1 syncthing-apply-config` once the
+directory answers. The web interface never opens without a login.
+
+### Network
+
+Other devices connect to the node on the two sync ports. The module does not open them on
+your router: UPnP is off. When the node is behind a router, forward the two ports to it, with
+the same numbers.
+
+Without a port forward, devices still connect through:
+
+- global discovery, which tells them the public address of the node
+- the relays, which carry the traffic when no direct connection works. The data stays
+  encrypted end to end, but the relays are slower.
+
+Turn both off only when every device reaches the node directly, for example on a LAN or a VPN.
+Then add the node address by hand on each device: `tcp://<node address>:<sync TCP port>`.
+
+Local discovery is always off. Its broadcast port is fixed, it would clash between instances,
+and it does not leave the container network.
+
+## Folders
+
+Create the folders in the Syncthing web interface. The default path is
+`/var/syncthing/data/<folder>`. Keep every folder under `/var/syncthing/data`.
+
+The container is created again at each start. Files under any other path are lost at the next
+restart or update, and they are not in the backup.
+
+## Backup, restore, clone and move
+
+The backup always contains:
+
+- the device keys, so a restore keeps the device ID
+- the configuration: folders, known devices, login settings
+- the API key the module uses
+
+The synchronized files are in the backup when **Include the synchronized files in the
+backup** is on. Turn it off when the other devices keep full copies and the backup space
+matters.
+
+The index database is never in the backup. Syncthing rebuilds it with a scan after a restore.
+It also holds the web sessions: everyone logs in again after a restore or a move.
+
+| Operation | Device ID | Web route | State after |
+| --- | --- | --- | --- |
+| Restore | Kept | Same host name | Started. Let's Encrypt off: enable it again in Settings. |
+| Move (clone with replace) | Kept | Same host name | Started. Let's Encrypt off. The source is removed. |
+| Clone | Same as the source | None | Stopped |
+
+### Restore
+
+With the files in the backup, the folders come back full. Without them, the folders come back
+empty and fill again from the other devices. Files that only existed on this node are lost.
+
+If the user domain of the instance does not exist on the target cluster, the login switches to
+the local `admin` account. If no admin password was ever set, a random one is set: choose a new
+one in Settings.
+
+### Clone
+
+A clone has the device ID of its source. Two running devices with the same ID break the sync
+for both, so the clone stays stopped and has no web route.
+
+To use the clone:
+
+1. Stop or remove the source instance.
+2. Open the Settings page of the clone, set a new host name and save.
+
+The core starts the clone for a few seconds before the module stops it. Peers may see the
+device twice for that time.
+
+## Uninstall
+
+```sh
+remove-module --no-preserve syncthing1
+```
+
+The sync ports are closed in the firewall. The files on the node are deleted. Copies on the
+other devices stay.
+
+## Troubleshooting
+
+Read the logs of the instance:
+
+```sh
+api-server-logs logs -e module -n syncthing1
+```
+
+Check the services:
+
+```sh
+runagent -m syncthing1 systemctl --user status syncthing.service syncthing-app.service
+```
+
+Apply the settings again, for example after a user domain outage:
+
+```sh
+runagent -m syncthing1 syncthing-apply-config
+```
+
+Read the device ID and the counters:
+
+```sh
+api-cli run module/syncthing1/get-sync-status
+```
+
+Common cases:
+
+- A domain user cannot log in: check the user is in the allowed group. On OpenLDAP, a member
+  of a nested group is refused.
+- Settings show the domain login but only the `admin` account works: the save failed while the
+  domain was down, and the previous rules stayed. Save again once the domain answers.
+- Devices only connect through a relay: forward the sync ports on the router, or check the
+  node firewall with `firewall-cmd --info-service=syncthing1`.
+- A folder is empty after an update: it was outside `/var/syncthing/data`.
