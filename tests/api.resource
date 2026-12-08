@@ -12,3 +12,10 @@ Run task
         ${response} =    Set Variable    ${stdout}
     END
     RETURN    ${response}
+
+Task should fail validation
+    [Arguments]    ${action}    ${input}    ${error}
+    ${stdout}    ${rc} =    Execute Command    api-cli run ${action} --data '${input}'
+    ...    return_rc=True
+    Should Not Be Equal As Integers    ${rc}    0
+    Should Contain    ${stdout}    ${error}
