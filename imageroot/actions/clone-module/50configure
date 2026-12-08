@@ -35,6 +35,7 @@ data = {
     "global_discovery": os.environ.get("GLOBAL_DISCOVERY", "True") == "True",
     "relays": os.environ.get("RELAYS_ENABLED", "True") == "True",
     "backup_data": os.environ.get("BACKUP_DATA", "True") == "True",
+    "replace": bool(request.get("replace")),
 }
 if admin_password:
     data["admin_password"] = admin_password

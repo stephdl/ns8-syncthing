@@ -38,5 +38,6 @@ configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="conf
     "global_discovery": renv.get("GLOBAL_DISCOVERY", "True") == "True",
     "relays": renv.get("RELAYS_ENABLED", "True") == "True",
     "backup_data": renv.get("BACKUP_DATA", "True") == "True",
+    "replace": bool(request.get("replace")),
 } | ({"admin_password": admin_password} if admin_password else {}))
 agent.assert_exp(configure_retval["exit_code"] == 0, "The configure-module subtask failed!")

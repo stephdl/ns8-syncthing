@@ -82,6 +82,10 @@
         "backup_data": {
             "type": "boolean",
             "description": "Include the synchronized files in the cluster backup"
+        },
+        "replace": {
+            "type": "boolean",
+            "description": "Set by restore and move: the host name belongs to the instance being replaced"
         }
     },
     "if": {
