@@ -90,7 +90,11 @@
     "backup_data": "Includi i file sincronizzati nel backup",
     "backup_data_tooltip": "Le chiavi del dispositivo e la configurazione vengono sempre salvate nel backup.",
     "backup_data_off_title": "I file sincronizzati non sono nel backup",
-    "backup_data_off_description": "Dopo un ripristino le cartelle tornano vuote e vengono riempite di nuovo dagli altri dispositivi. I file che esistono solo su questo dispositivo vanno persi."
+    "backup_data_off_description": "Dopo un ripristino le cartelle tornano vuote e vengono riempite di nuovo dagli altri dispositivi. I file che esistono solo su questo dispositivo vanno persi.",
+    "admin_password_too_long": "Usa al massimo 72 byte",
+    "allowed_group_not_found": "Questo gruppo non esiste nel dominio utenti",
+    "folders_path_title": "Dove creare le cartelle",
+    "folders_path_description": "Nell'interfaccia web di Syncthing, crea le cartelle sotto /var/syncthing/data, il percorso predefinito. Solo questo percorso viene mantenuto tra i riavvii e incluso nel backup. I file in altri percorsi vanno persi al riavvio dell'applicazione."
   },
   "about": {
     "title": "Informazioni"

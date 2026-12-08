@@ -90,7 +90,11 @@
     "backup_data": "Incluir los archivos sincronizados en la copia de seguridad",
     "backup_data_tooltip": "Las claves del dispositivo y la configuración siempre se guardan en la copia.",
     "backup_data_off_title": "Los archivos sincronizados no están en la copia de seguridad",
-    "backup_data_off_description": "Tras una restauración, las carpetas vuelven vacías y se rellenan de nuevo desde los otros dispositivos. Los archivos que solo existen en este dispositivo se pierden."
+    "backup_data_off_description": "Tras una restauración, las carpetas vuelven vacías y se rellenan de nuevo desde los otros dispositivos. Los archivos que solo existen en este dispositivo se pierden.",
+    "admin_password_too_long": "Use como máximo 72 bytes",
+    "allowed_group_not_found": "Este grupo no existe en el dominio de usuarios",
+    "folders_path_title": "Dónde crear las carpetas",
+    "folders_path_description": "En la interfaz web de Syncthing, cree las carpetas en /var/syncthing/data, la ruta predeterminada. Solo esta ruta se conserva entre reinicios y se incluye en la copia de seguridad. Los archivos en otras rutas se pierden al reiniciar la aplicación."
   },
   "about": {
     "title": "Acerca de"

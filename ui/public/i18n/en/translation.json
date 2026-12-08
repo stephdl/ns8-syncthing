@@ -90,7 +90,11 @@
     "backup_data": "Include the synchronized files in the backup",
     "backup_data_tooltip": "The device keys and the configuration are always backed up.",
     "backup_data_off_title": "Synchronized files are not backed up",
-    "backup_data_off_description": "After a restore the folders come back empty and are filled again from the other devices. Files that exist only on this device are lost."
+    "backup_data_off_description": "After a restore the folders come back empty and are filled again from the other devices. Files that exist only on this device are lost.",
+    "admin_password_too_long": "Use at most 72 bytes",
+    "allowed_group_not_found": "This group does not exist in the user domain",
+    "folders_path_title": "Where to create folders",
+    "folders_path_description": "In the Syncthing web interface, create folders under /var/syncthing/data, the default path. Only this path is kept across restarts and included in the backup. Files in other paths are lost when the application restarts."
   },
   "about": {
     "title": "About"

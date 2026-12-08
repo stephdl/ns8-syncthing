@@ -90,7 +90,11 @@
     "backup_data": "Inclure les fichiers synchronisés dans la sauvegarde",
     "backup_data_tooltip": "Les clés de l'appareil et la configuration sont toujours sauvegardées.",
     "backup_data_off_title": "Les fichiers synchronisés ne sont pas sauvegardés",
-    "backup_data_off_description": "Après une restauration, les dossiers reviennent vides et sont remplis de nouveau depuis les autres appareils. Les fichiers qui existent uniquement sur cet appareil sont perdus."
+    "backup_data_off_description": "Après une restauration, les dossiers reviennent vides et sont remplis de nouveau depuis les autres appareils. Les fichiers qui existent uniquement sur cet appareil sont perdus.",
+    "admin_password_too_long": "Utilisez au plus 72 octets",
+    "allowed_group_not_found": "Ce groupe n'existe pas dans le domaine utilisateur",
+    "folders_path_title": "Où créer les dossiers",
+    "folders_path_description": "Dans l'interface web de Syncthing, créez les dossiers sous /var/syncthing/data, le chemin par défaut. Seul ce chemin est conservé entre les redémarrages et inclus dans la sauvegarde. Les fichiers placés ailleurs sont perdus au redémarrage de l'application."
   },
   "about": {
     "title": "À propos"

@@ -90,7 +90,11 @@
     "backup_data": "Synchronisierte Dateien in das Backup einschließen",
     "backup_data_tooltip": "Die Geräteschlüssel und die Konfiguration werden immer gesichert.",
     "backup_data_off_title": "Synchronisierte Dateien werden nicht gesichert",
-    "backup_data_off_description": "Nach einer Wiederherstellung sind die Ordner leer und werden von den anderen Geräten neu gefüllt. Dateien, die nur auf diesem Gerät existieren, gehen verloren."
+    "backup_data_off_description": "Nach einer Wiederherstellung sind die Ordner leer und werden von den anderen Geräten neu gefüllt. Dateien, die nur auf diesem Gerät existieren, gehen verloren.",
+    "admin_password_too_long": "Verwenden Sie höchstens 72 Bytes",
+    "allowed_group_not_found": "Diese Gruppe existiert nicht in der Benutzerdomain",
+    "folders_path_title": "Wo Ordner anlegen",
+    "folders_path_description": "Legen Sie Ordner in der Syncthing-Weboberfläche unter /var/syncthing/data an, dem Standardpfad. Nur dieser Pfad bleibt bei Neustarts erhalten und ist in der Sicherung enthalten. Dateien in anderen Pfaden gehen beim Neustart der Anwendung verloren."
   },
   "about": {
     "title": "Über"

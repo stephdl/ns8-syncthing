@@ -90,7 +90,11 @@
     "backup_data": "Sartu sinkronizatutako fitxategiak babeskopian",
     "backup_data_tooltip": "Gailuaren gakoak eta konfigurazioa beti sartzen dira babeskopian.",
     "backup_data_off_title": "Sinkronizatutako fitxategiak ez daude babeskopian",
-    "backup_data_off_description": "Leheneratu ondoren karpetak hutsik itzultzen dira eta beste gailuetatik berriz betetzen dira. Gailu honetan soilik dauden fitxategiak galdu egiten dira."
+    "backup_data_off_description": "Leheneratu ondoren karpetak hutsik itzultzen dira eta beste gailuetatik berriz betetzen dira. Gailu honetan soilik dauden fitxategiak galdu egiten dira.",
+    "admin_password_too_long": "Erabili gehienez 72 byte",
+    "allowed_group_not_found": "Talde hau ez dago erabiltzaile domeinuan",
+    "folders_path_title": "Non sortu karpetak",
+    "folders_path_description": "Syncthing web interfazean, sortu karpetak /var/syncthing/data azpian, bide lehenetsian. Bide hau bakarrik gordetzen da berrabiaraztean eta babeskopian sartzen da. Beste bideetako fitxategiak galdu egiten dira aplikazioa berrabiaraztean."
   },
   "about": {
     "title": "Honi buruz"

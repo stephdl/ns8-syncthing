@@ -90,7 +90,11 @@
     "backup_data": "Incluir os arquivos sincronizados no backup",
     "backup_data_tooltip": "As chaves do dispositivo e a configuração sempre entram no backup.",
     "backup_data_off_title": "Os arquivos sincronizados não entram no backup",
-    "backup_data_off_description": "Após uma restauração, as pastas voltam vazias e são preenchidas de novo a partir dos outros dispositivos. Os arquivos que existem somente neste dispositivo são perdidos."
+    "backup_data_off_description": "Após uma restauração, as pastas voltam vazias e são preenchidas de novo a partir dos outros dispositivos. Os arquivos que existem somente neste dispositivo são perdidos.",
+    "admin_password_too_long": "Use no máximo 72 bytes",
+    "allowed_group_not_found": "Este grupo não existe no domínio de usuários",
+    "folders_path_title": "Onde criar as pastas",
+    "folders_path_description": "Na interface web do Syncthing, crie as pastas em /var/syncthing/data, o caminho padrão. Só este caminho é mantido entre reinicializações e incluído no backup. Arquivos em outros caminhos são perdidos ao reiniciar o aplicativo."
   },
   "about": {
     "title": "Sobre"

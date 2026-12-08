@@ -281,6 +281,12 @@
             <h4 class="mg-bottom-md mg-top">
               {{ $t("settings.backup") }}
             </h4>
+            <NsInlineNotification
+              kind="info"
+              :title="$t('settings.folders_path_title')"
+              :description="$t('settings.folders_path_description')"
+              :showCloseButton="false"
+            />
             <NsToggle
               value="backupData"
               :label="$t('settings.backup_data')"
@@ -694,6 +700,10 @@ export default {
           v.isSymbolOk;
         if (!isStrong) {
           fail("admin_password", "settings.admin_password_too_weak", false);
+          this.focusPasswordField = { element: "newPassword" };
+        } else if (new TextEncoder().encode(this.adminPassword).length > 72) {
+          // Syncthing hashes with bcrypt, which refuses longer passwords
+          fail("admin_password", "settings.admin_password_too_long", false);
           this.focusPasswordField = { element: "newPassword" };
         } else if (!v.isEqualOk) {
           fail(
