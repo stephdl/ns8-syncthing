@@ -17,3 +17,5 @@ if request.get("replace"):
     sys.exit(0)
 
 agent.run_helper("systemctl", "--user", "disable", "--now", "syncthing.service").check_returncode()
+# Stopped while it was starting: do not list it as a failed service
+agent.run_helper("systemctl", "--user", "reset-failed", "syncthing.service", "syncthing-app.service")
