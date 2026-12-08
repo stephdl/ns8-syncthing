@@ -110,7 +110,7 @@
                     >{{ syncStatus.device_id }}</NsCodeSnippet
                   >
                 </div>
-                <div class="card-row">
+                <div class="card-row info-row">
                   <span class="label">{{ $t("status.sync_ports") }}</span>
                   <span>{{
                     $t("status.sync_ports_value", {
@@ -119,11 +119,11 @@
                     })
                   }}</span>
                 </div>
-                <div class="card-row">
+                <div class="card-row info-row">
                   <span class="label">{{ $t("status.folders") }}</span>
                   <span>{{ syncStatus.folders }}</span>
                 </div>
-                <div class="card-row">
+                <div class="card-row info-row">
                   <span class="label">{{
                     $t("status.connected_devices")
                   }}</span>
@@ -822,6 +822,12 @@ export default {
 
 .device-id {
   width: 100%;
+  margin-bottom: $spacing-03;
+}
+
+.info-row {
+  text-align: center;
+  margin-bottom: $spacing-02;
 }
 
 .label {
