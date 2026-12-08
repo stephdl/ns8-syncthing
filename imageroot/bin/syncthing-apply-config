@@ -10,6 +10,7 @@
 
 import os
 import sys
+import time
 
 import agent
 from agent.ldapproxy import Ldapproxy
@@ -77,16 +78,26 @@ def apply_auth(admin_password_set):
         except Exception as ex:
             log(f"Cannot read group {group} from {user_domain}: {ex}. Login rules left as they are", agent.SD_ERR)
             return False
-        sm.request("PUT", "/rest/config/ldap", {
+        wanted = {
             "address": ldap["address"],
             "bindDN": ldap["bindDN"],
-            "transport": "nontls",
-            "insecureSkipVerify": False,
             "searchBaseDN": ldap["searchBaseDN"],
             "searchFilter": ldap["searchFilter"],
-        })
+        }
+        current = sm.request("GET", "/rest/config/ldap")
+        if any(current.get(k) != v for k, v in wanted.items()):
+            sm.request("PATCH", "/rest/config/ldap", wanted | {"transport": "nontls", "insecureSkipVerify": False})
+            # The GUI reads the LDAP section only when it starts: without a restart it keeps the old directory
+            restart_needed = True
+        else:
+            restart_needed = False
         if gui.get("authMode") != "ldap":
             sm.request("PATCH", "/rest/config/gui", {"authMode": "ldap"})
+        if restart_needed:
+            log("Restarting Syncthing to load the new LDAP settings")
+            sm.request("POST", "/rest/system/restart")
+            time.sleep(2)
+            sm.wait_ready()
         log(f"LDAP login enabled for group {group} of {user_domain}")
         return True
     if not admin_password_set:

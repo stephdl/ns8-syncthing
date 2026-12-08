@@ -70,7 +70,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _opener = urllib.request.build_opener(_NoRedirect)
 
 
-def request(method, path, data=None, timeout=10):
+def request(method, path, data=None, timeout=10, retries=5):
     """Call the Syncthing REST API on the GUI port, with the API key."""
     url = f"http://127.0.0.1:{os.environ['TCP_PORT']}{path}"
     body = json.dumps(data).encode() if data is not None else None
@@ -78,14 +78,18 @@ def request(method, path, data=None, timeout=10):
         "X-API-Key": api_key(),
         "Content-Type": "application/json",
     })
-    try:
-        with _opener.open(req, timeout=timeout) as resp:
-            payload = resp.read()
-    except urllib.error.HTTPError as ex:
-        raise SyncthingError(f"{method} {path}: HTTP {ex.code} {ex.read().decode(errors='replace').strip()}")
-    except (urllib.error.URLError, OSError) as ex:
-        raise SyncthingError(f"{method} {path}: {ex}")
-    return json.loads(payload) if payload else None
+    # A change of the GUI settings restarts its HTTP server: retry while it comes back
+    for attempt in range(retries + 1):
+        try:
+            with _opener.open(req, timeout=timeout) as resp:
+                payload = resp.read()
+            return json.loads(payload) if payload else None
+        except urllib.error.HTTPError as ex:
+            raise SyncthingError(f"{method} {path}: HTTP {ex.code} {ex.read().decode(errors='replace').strip()}")
+        except (urllib.error.URLError, OSError) as ex:
+            if attempt == retries:
+                raise SyncthingError(f"{method} {path}: {ex}")
+            time.sleep(2)
 
 
 def wait_ready(timeout=90):
@@ -94,7 +98,7 @@ def wait_ready(timeout=90):
     last_error = None
     while time.monotonic() < deadline:
         try:
-            if request("GET", "/rest/noauth/health", timeout=3).get("status") == "OK":
+            if request("GET", "/rest/noauth/health", timeout=3, retries=0).get("status") == "OK":
                 return
         except SyncthingError as ex:
             last_error = ex
