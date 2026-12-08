@@ -609,8 +609,8 @@ export default {
       this.authMode = config.auth_mode;
       // a deleted domain stays empty: the admin picks another one or goes back to local login
       const hasDomain = config.user_domains_list.includes(config.user_domain);
-      // the group must be set before the domain watcher fires
-      this.allowedGroup = config.allowed_group;
+      // the group must be set before the domain watcher fires, and only for an existing domain
+      this.allowedGroup = hasDomain ? config.allowed_group : "";
       this.userDomain = hasDomain ? config.user_domain : "";
       this.isGlobalDiscoveryEnabled = config.global_discovery;
       this.isRelaysEnabled = config.relays;
