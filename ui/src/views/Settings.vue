@@ -1,5 +1,5 @@
 <!--
-  Copyright (C) 2023 Nethesis S.r.l.
+  Copyright (C) 2026 Nethesis S.r.l.
   SPDX-License-Identifier: GPL-3.0-or-later
 -->
 <template>
@@ -19,34 +19,329 @@
         />
       </cv-column>
     </cv-row>
+    <cv-row v-if="isRouteMissing">
+      <cv-column>
+        <NsInlineNotification
+          kind="warning"
+          :title="$t('settings.no_route_title')"
+          :description="$t('settings.no_route_description')"
+          :showCloseButton="false"
+        />
+      </cv-column>
+    </cv-row>
+    <cv-row>
+      <cv-column>
+        <NsInlineNotification
+          kind="info"
+          :title="$t('settings.one_device_title')"
+          :description="$t('settings.one_device_description')"
+          :showCloseButton="false"
+        />
+      </cv-column>
+    </cv-row>
     <cv-row>
       <cv-column>
         <cv-tile light>
           <cv-form @submit.prevent="configureModule">
-            <!-- TODO remove test field and code configuration fields -->
-            <cv-text-input
-              :label="$t('settings.test_field')"
-              v-model="testField"
-              :placeholder="$t('settings.test_field')"
-              :disabled="loading.getConfiguration || loading.configureModule"
-              :invalid-message="error.testField"
-              ref="testField"
-            ></cv-text-input>
-            <cv-row v-if="error.configureModule">
-              <cv-column>
+            <!-- web access -->
+            <h4 class="mg-bottom-md">{{ $t("settings.web_access") }}</h4>
+            <NsTextInput
+              :label="$t('settings.syncthing_fqdn')"
+              placeholder="sync.example.org"
+              v-model.trim="host"
+              class="mg-bottom"
+              :invalid-message="$t(error.host)"
+              :disabled="stillLoading"
+              ref="host"
+            />
+            <NsToggle
+              value="letsEncrypt"
+              :label="core.$t('apps_lets_encrypt.request_https_certificate')"
+              v-model="isLetsEncryptEnabled"
+              :disabled="stillLoading"
+              class="mg-bottom"
+            >
+              <template #tooltip>
+                <div class="mg-bottom-sm">
+                  {{ core.$t("apps_lets_encrypt.lets_encrypt_tips") }}
+                </div>
+                <div class="mg-bottom-sm">
+                  <cv-link @click="goToCertificates">
+                    {{ core.$t("apps_lets_encrypt.go_to_tls_certificates") }}
+                  </cv-link>
+                </div>
+              </template>
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+            <NsInlineNotification
+              v-if="isLetsEncryptCurrentlyEnabled && !isLetsEncryptEnabled"
+              kind="warning"
+              :title="
+                core.$t('apps_lets_encrypt.lets_encrypt_disabled_warning')
+              "
+              :description="
+                core.$t(
+                  'apps_lets_encrypt.lets_encrypt_disabled_warning_description',
+                  {
+                    node: status.node_ui_name
+                      ? status.node_ui_name
+                      : status.node,
+                  }
+                )
+              "
+              :showCloseButton="false"
+            />
+            <!-- login to the web interface -->
+            <h4 class="mg-bottom-md mg-top">
+              {{ $t("settings.authentication") }}
+            </h4>
+            <cv-radio-group vertical class="mg-bottom maxwidth">
+              <cv-radio-button
+                :label="$t('settings.auth_mode_local')"
+                value="local"
+                v-model="authMode"
+                :disabled="stillLoading"
+                ref="auth_mode"
+              />
+              <cv-radio-button
+                :label="$t('settings.auth_mode_ldap')"
+                value="ldap"
+                v-model="authMode"
+                :disabled="stillLoading"
+              />
+            </cv-radio-group>
+            <template v-if="authMode === 'local'">
+              <NsInlineNotification
+                kind="info"
+                :title="$t('settings.admin_account_info_title')"
+                :description="
+                  isAdminPasswordSet
+                    ? $t('settings.admin_account_info_set')
+                    : $t('settings.admin_account_info_first')
+                "
+                :showCloseButton="false"
+              />
+              <NsToggle
+                v-if="isAdminPasswordSet"
+                key="changeAdminPassword"
+                value="changeAdminPassword"
+                :label="$t('settings.change_admin_password')"
+                v-model="isChangePassword"
+                :disabled="stillLoading"
+                class="mg-bottom"
+              >
+                <template slot="text-left">{{
+                  $t("settings.disabled")
+                }}</template>
+                <template slot="text-right">{{
+                  $t("settings.enabled")
+                }}</template>
+              </NsToggle>
+              <NsPasswordInput
+                v-if="isPasswordActive"
+                key="adminPassword"
+                v-model="adminPassword"
+                :newPasswordLabel="$t('settings.admin_password')"
+                :confirmPasswordLabel="$t('settings.admin_password_confirm')"
+                :newPasswordInvalidMessage="$t(error.admin_password)"
+                :confirmPasswordInvalidMessage="
+                  $t(error.admin_password_confirm)
+                "
+                :passwordHideLabel="core.$t('password.hide_password')"
+                :passwordShowLabel="core.$t('password.show_password')"
+                :lengthLabel="core.$t('password.long_enough')"
+                :lowercaseLabel="core.$t('password.lowercase_letter')"
+                :uppercaseLabel="core.$t('password.uppercase_letter')"
+                :numberLabel="core.$t('password.number')"
+                :symbolLabel="core.$t('password.symbol')"
+                :equalLabel="core.$t('password.equal')"
+                :focus="focusPasswordField"
+                :minLength="8"
+                :disabled="stillLoading"
+                @passwordValidation="onAdminPasswordValidation"
+                class="mg-bottom maxwidth"
+              />
+            </template>
+            <template v-else>
+              <NsInlineNotification
+                v-if="!loading.getConfiguration && !userDomainOptions.length"
+                kind="warning"
+                :title="$t('settings.no_user_domain_title')"
+                :description="$t('settings.no_user_domain_description')"
+                :actionLabel="$t('settings.go_to_domains')"
+                @action="goToDomains"
+                :showCloseButton="false"
+              />
+              <template v-else>
                 <NsInlineNotification
-                  kind="error"
-                  :title="$t('action.configure-module')"
-                  :description="error.configureModule"
+                  kind="info"
+                  :title="$t('settings.ldap_info_title')"
+                  :description="$t('settings.ldap_info_description')"
                   :showCloseButton="false"
                 />
-              </cv-column>
-            </cv-row>
+                <NsComboBox
+                  v-model="userDomain"
+                  :title="$t('settings.user_domain')"
+                  :label="$t('settings.choose_user_domain')"
+                  :options="userDomainOptions"
+                  :autoFilter="true"
+                  :autoHighlight="true"
+                  :invalid-message="$t(error.user_domain)"
+                  :disabled="stillLoading"
+                  class="mg-bottom maxwidth"
+                  ref="user_domain"
+                />
+                <NsComboBox
+                  :key="allowedGroupComboKey"
+                  v-model="allowedGroup"
+                  :title="$t('settings.allowed_group')"
+                  :label="
+                    loading.listDomainGroups
+                      ? $t('common.loading')
+                      : $t('settings.choose_allowed_group')
+                  "
+                  :options="allowedGroupOptions"
+                  :autoFilter="true"
+                  :autoHighlight="true"
+                  :invalid-message="$t(error.allowed_group)"
+                  :helper-text="$t('settings.allowed_group_helper')"
+                  :disabled="
+                    stillLoading || loading.listDomainGroups || !userDomain
+                  "
+                  class="mg-bottom maxwidth"
+                  ref="allowed_group"
+                />
+                <NsInlineNotification
+                  v-if="error.listDomainGroups"
+                  kind="error"
+                  :title="$t('action.list-domain-groups')"
+                  :description="error.listDomainGroups"
+                  :showCloseButton="false"
+                />
+              </template>
+            </template>
+
+            <!-- network -->
+            <h4 class="mg-bottom-md mg-top">
+              {{ $t("settings.network") }}
+            </h4>
+            <NsInlineNotification
+              v-if="!loading.getConfiguration && syncPorts.tcp"
+              kind="info"
+              :title="$t('settings.sync_ports_title')"
+              :description="
+                $t('settings.sync_ports_description', {
+                  tcp: syncPorts.tcp,
+                  udp: syncPorts.udp,
+                })
+              "
+              :showCloseButton="false"
+            />
+            <NsToggle
+              value="globalDiscovery"
+              :label="$t('settings.global_discovery')"
+              v-model="isGlobalDiscoveryEnabled"
+              :disabled="stillLoading"
+              class="mg-bottom"
+            >
+              <template #tooltip>
+                {{ $t("settings.global_discovery_tooltip") }}
+              </template>
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+            <NsToggle
+              value="relays"
+              :label="$t('settings.relays')"
+              v-model="isRelaysEnabled"
+              :disabled="stillLoading"
+              class="mg-bottom"
+            >
+              <template #tooltip>
+                {{ $t("settings.relays_tooltip") }}
+              </template>
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+
+            <!-- backup -->
+            <h4 class="mg-bottom-md mg-top">
+              {{ $t("settings.backup") }}
+            </h4>
+            <NsToggle
+              value="backupData"
+              :label="$t('settings.backup_data')"
+              v-model="isBackupDataEnabled"
+              :disabled="stillLoading"
+              class="mg-bottom"
+            >
+              <template #tooltip>
+                {{ $t("settings.backup_data_tooltip") }}
+              </template>
+              <template slot="text-left">{{
+                $t("settings.disabled")
+              }}</template>
+              <template slot="text-right">{{
+                $t("settings.enabled")
+              }}</template>
+            </NsToggle>
+            <NsInlineNotification
+              v-if="!loading.getConfiguration && !isBackupDataEnabled"
+              kind="warning"
+              :title="$t('settings.backup_data_off_title')"
+              :description="$t('settings.backup_data_off_description')"
+              :showCloseButton="false"
+            />
+
+            <NsInlineNotification
+              v-if="error.configureModule"
+              kind="error"
+              :title="$t('action.configure-module')"
+              :description="error.configureModule"
+              :showCloseButton="false"
+            />
+            <NsInlineNotification
+              v-if="error.getStatus"
+              kind="error"
+              :title="$t('action.get-status')"
+              :description="error.getStatus"
+              :showCloseButton="false"
+            />
+            <NsInlineNotification
+              v-if="validationErrorDetails.length"
+              kind="error"
+              :title="core.$t('apps_lets_encrypt.cannot_obtain_certificate')"
+              :showCloseButton="false"
+            >
+              <template #description>
+                <div class="flex flex-col gap-2">
+                  <div
+                    v-for="(detail, index) in validationErrorDetails"
+                    :key="index"
+                  >
+                    {{ detail }}
+                  </div>
+                </div>
+              </template>
+            </NsInlineNotification>
             <NsButton
               kind="primary"
               :icon="Save20"
               :loading="loading.configureModule"
-              :disabled="loading.getConfiguration || loading.configureModule"
+              :disabled="stillLoading"
               >{{ $t("settings.save") }}</NsButton
             >
           </cv-form>
@@ -84,22 +379,121 @@ export default {
       q: {
         page: "settings",
       },
+      status: {},
+      validationErrorDetails: [],
       urlCheckInterval: null,
-      testField: "", // TODO remove
+      host: "",
+      configuredHost: "",
+      isLetsEncryptEnabled: false,
+      isLetsEncryptCurrentlyEnabled: false,
+      isRouteConfigured: true,
+      authMode: "local",
+      adminPassword: "",
+      isAdminPasswordSet: false,
+      isChangePassword: false,
+      adminPasswordValidation: null,
+      focusPasswordField: { element: "" },
+      // empty until the configuration loads: NsComboBox shows the label only when the value changes
+      userDomain: "",
+      userDomains: [],
+      allowedGroup: "",
+      domainGroups: [],
+      allowedGroupComboKey: 0,
+      isGlobalDiscoveryEnabled: true,
+      isRelaysEnabled: true,
+      isBackupDataEnabled: true,
+      syncPorts: { tcp: 0, udp: 0 },
       loading: {
         getConfiguration: false,
         configureModule: false,
+        getStatus: false,
+        listDomainGroups: false,
       },
       error: {
         getConfiguration: "",
         configureModule: "",
-        testField: "", // TODO remove
-        // TODO add all validation error fields
+        getStatus: "",
+        listDomainGroups: "",
+        host: "",
+        lets_encrypt: "",
+        auth_mode: "",
+        admin_password: "",
+        admin_password_confirm: "",
+        user_domain: "",
+        allowed_group: "",
+        global_discovery: "",
+        relays: "",
+        backup_data: "",
       },
     };
   },
   computed: {
     ...mapState(["instanceName", "core", "appName"]),
+    stillLoading() {
+      return (
+        this.loading.getConfiguration ||
+        this.loading.configureModule ||
+        this.loading.getStatus
+      );
+    },
+    isPasswordActive() {
+      // before the configuration loads every instance looks unconfigured
+      if (this.loading.getConfiguration) {
+        return false;
+      }
+      return !this.isAdminPasswordSet || this.isChangePassword;
+    },
+    isRouteMissing() {
+      // a first configuration has no route yet: only a saved host without route means a clone
+      return (
+        !this.loading.getConfiguration &&
+        this.configuredHost &&
+        !this.isRouteConfigured
+      );
+    },
+    userDomainOptions() {
+      return this.userDomains.map((domain) => ({
+        name: domain,
+        label: domain,
+        value: domain,
+      }));
+    },
+    allowedGroupOptions() {
+      // keep the saved group selectable even if the list cannot be loaded
+      const groups = new Set(this.domainGroups);
+      if (this.allowedGroup) {
+        groups.add(this.allowedGroup);
+      }
+      return [...groups].sort().map((group) => ({
+        name: group,
+        label: group,
+        value: group,
+      }));
+    },
+  },
+  watch: {
+    adminPassword() {
+      this.error.admin_password = "";
+      this.error.admin_password_confirm = "";
+    },
+    isChangePassword() {
+      this.adminPassword = "";
+      this.error.admin_password = "";
+      this.error.admin_password_confirm = "";
+    },
+    userDomain(newDomain, oldDomain) {
+      if (newDomain === oldDomain) {
+        return;
+      }
+      if (oldDomain) {
+        this.allowedGroup = "";
+      }
+      this.listDomainGroups();
+    },
+  },
+  created() {
+    this.getConfiguration();
+    this.getStatus();
   },
   beforeRouteEnter(to, from, next) {
     next((vm) => {
@@ -111,28 +505,29 @@ export default {
     clearInterval(this.urlCheckInterval);
     next();
   },
-  created() {
-    this.getConfiguration();
-  },
   methods: {
-    async getConfiguration() {
-      this.loading.getConfiguration = true;
-      this.error.getConfiguration = "";
-      const taskAction = "get-configuration";
+    goToCertificates() {
+      this.core.$router.push("/settings/tls-certificates");
+    },
+    goToDomains() {
+      this.core.$router.push("/domains");
+    },
+    onAdminPasswordValidation(validation) {
+      this.adminPasswordValidation = validation;
+    },
+    async getStatus() {
+      this.loading.getStatus = true;
+      this.error.getStatus = "";
+      const taskAction = "get-status";
       const eventId = this.getUuid();
-
-      // register to task error
       this.core.$root.$once(
         `${taskAction}-aborted-${eventId}`,
-        this.getConfigurationAborted
+        this.getStatusAborted
       );
-
-      // register to task completion
       this.core.$root.$once(
         `${taskAction}-completed-${eventId}`,
-        this.getConfigurationCompleted
+        this.getStatusCompleted
       );
-
       const res = await to(
         this.createModuleTaskForApp(this.instanceName, {
           action: taskAction,
@@ -144,7 +539,46 @@ export default {
         })
       );
       const err = res[0];
-
+      if (err) {
+        console.error(`error creating task ${taskAction}`, err);
+        this.error.getStatus = this.getErrorMessage(err);
+        this.loading.getStatus = false;
+        return;
+      }
+    },
+    getStatusAborted(taskResult, taskContext) {
+      console.error(`${taskContext.action} aborted`, taskResult);
+      this.error.getStatus = this.$t("error.generic_error");
+      this.loading.getStatus = false;
+    },
+    getStatusCompleted(taskContext, taskResult) {
+      this.status = taskResult.output;
+      this.loading.getStatus = false;
+    },
+    async getConfiguration() {
+      this.loading.getConfiguration = true;
+      this.error.getConfiguration = "";
+      const taskAction = "get-configuration";
+      const eventId = this.getUuid();
+      this.core.$root.$once(
+        `${taskAction}-aborted-${eventId}`,
+        this.getConfigurationAborted
+      );
+      this.core.$root.$once(
+        `${taskAction}-completed-${eventId}`,
+        this.getConfigurationCompleted
+      );
+      const res = await to(
+        this.createModuleTaskForApp(this.instanceName, {
+          action: taskAction,
+          extra: {
+            title: this.$t("action." + taskAction),
+            isNotificationHidden: true,
+            eventId,
+          },
+        })
+      );
+      const err = res[0];
       if (err) {
         console.error(`error creating task ${taskAction}`, err);
         this.error.getConfiguration = this.getErrorMessage(err);
@@ -158,30 +592,124 @@ export default {
       this.loading.getConfiguration = false;
     },
     getConfigurationCompleted(taskContext, taskResult) {
-      this.loading.getConfiguration = false;
       const config = taskResult.output;
+      this.host = config.host;
+      this.configuredHost = config.host;
+      this.isLetsEncryptEnabled = config.lets_encrypt;
+      this.isLetsEncryptCurrentlyEnabled = config.lets_encrypt;
+      this.isRouteConfigured = config.route_configured;
+      this.isAdminPasswordSet = config.admin_password_set;
+      this.userDomains = config.user_domains_list;
+      this.authMode = config.auth_mode;
+      // a deleted domain stays empty: the admin picks another one or goes back to local login
+      const hasDomain = config.user_domains_list.includes(config.user_domain);
+      // the group must be set before the domain watcher fires
+      this.allowedGroup = config.allowed_group;
+      this.userDomain = hasDomain ? config.user_domain : "";
+      this.isGlobalDiscoveryEnabled = config.global_discovery;
+      this.isRelaysEnabled = config.relays;
+      this.isBackupDataEnabled = config.backup_data;
+      this.syncPorts = { tcp: config.sync_tcp_port, udp: config.sync_udp_port };
+      this.isChangePassword = false;
+      this.adminPassword = "";
 
-      // TODO set configuration fields
-      // ...
-
-      // TODO remove
-      console.log("config", config);
-
-      // TODO focus first configuration field
-      this.focusElement("testField");
+      this.loading.getConfiguration = false;
+      this.focusElement("host");
+    },
+    async listDomainGroups() {
+      this.domainGroups = [];
+      this.error.listDomainGroups = "";
+      if (!this.userDomain) {
+        return;
+      }
+      this.loading.listDomainGroups = true;
+      const taskAction = "list-domain-groups";
+      const eventId = this.getUuid();
+      this.core.$root.$once(
+        `${taskAction}-aborted-${eventId}`,
+        this.listDomainGroupsAborted
+      );
+      this.core.$root.$once(
+        `${taskAction}-completed-${eventId}`,
+        this.listDomainGroupsCompleted
+      );
+      const res = await to(
+        this.createClusterTaskForApp({
+          action: taskAction,
+          data: { domain: this.userDomain },
+          extra: {
+            title: this.$t("action." + taskAction),
+            isNotificationHidden: true,
+            eventId,
+          },
+        })
+      );
+      const err = res[0];
+      if (err) {
+        console.error(`error creating task ${taskAction}`, err);
+        this.error.listDomainGroups = this.getErrorMessage(err);
+        this.loading.listDomainGroups = false;
+        return;
+      }
+    },
+    listDomainGroupsAborted(taskResult, taskContext) {
+      console.error(`${taskContext.action} aborted`, taskResult);
+      this.error.listDomainGroups = this.$t("error.generic_error");
+      this.loading.listDomainGroups = false;
+    },
+    listDomainGroupsCompleted(taskContext, taskResult) {
+      // ignore a late answer for a domain that is no longer selected
+      if (taskContext.data.domain !== this.userDomain) {
+        return;
+      }
+      this.domainGroups = taskResult.output.groups.map((g) => g.group);
+      // NsComboBox does not refresh its selection when options change
+      this.allowedGroupComboKey++;
+      this.loading.listDomainGroups = false;
     },
     validateConfigureModule() {
       this.clearErrors(this);
+      this.validationErrorDetails = [];
       let isValidationOk = true;
 
-      // TODO remove testField and validate configuration fields
-      if (!this.testField) {
-        // test field cannot be empty
-        this.error.testField = this.$t("common.required");
+      const fail = (field, message, focus = true) => {
+        this.error[field] = message;
+        if (isValidationOk && focus) {
+          this.focusElement(field);
+        }
+        isValidationOk = false;
+      };
 
-        if (isValidationOk) {
-          this.focusElement("testField");
-          isValidationOk = false;
+      if (!this.host) {
+        fail("host", "common.required");
+      }
+      if (this.authMode === "local" && this.isPasswordActive) {
+        const v = this.adminPasswordValidation;
+        const isStrong =
+          v &&
+          v.isLengthOk &&
+          v.isLowercaseOk &&
+          v.isUppercaseOk &&
+          v.isNumberOk &&
+          v.isSymbolOk;
+        if (!isStrong) {
+          fail("admin_password", "settings.admin_password_too_weak", false);
+          this.focusPasswordField = { element: "newPassword" };
+        } else if (!v.isEqualOk) {
+          fail(
+            "admin_password_confirm",
+            "settings.admin_password_mismatch",
+            false
+          );
+          this.focusPasswordField = { element: "confirmPassword" };
+        }
+      }
+      if (this.authMode === "ldap") {
+        if (!this.userDomain) {
+          fail("user_domain", "common.required");
+        }
+        if (!this.allowedGroup) {
+          fail("allowed_group", "common.required");
         }
       }
       return isValidationOk;
@@ -189,66 +717,75 @@ export default {
     configureModuleValidationFailed(validationErrors) {
       this.loading.configureModule = false;
       let focusAlreadySet = false;
-
       for (const validationError of validationErrors) {
-        const field = validationError.field;
-
-        if (field !== "(root)") {
-          // set i18n error message
-          this.error[field] = this.$t("settings." + validationError.error);
-
+        const param = validationError.parameter;
+        if (validationError.details) {
+          this.validationErrorDetails = validationError.details
+            .split("\n")
+            .filter((detail) => detail.trim() !== "");
+        } else {
+          this.error[param] = this.$t("settings." + validationError.error);
           if (!focusAlreadySet) {
-            this.focusElement(field);
+            if (param === "admin_password") {
+              this.focusPasswordField = { element: "newPassword" };
+            } else {
+              this.focusElement(param);
+            }
             focusAlreadySet = true;
           }
         }
       }
     },
     async configureModule() {
-      const isValidationOk = this.validateConfigureModule();
-      if (!isValidationOk) {
+      if (!this.validateConfigureModule()) {
         return;
       }
 
       this.loading.configureModule = true;
       const taskAction = "configure-module";
       const eventId = this.getUuid();
-
-      // register to task error
       this.core.$root.$once(
         `${taskAction}-aborted-${eventId}`,
         this.configureModuleAborted
       );
-
-      // register to task validation
       this.core.$root.$once(
         `${taskAction}-validation-failed-${eventId}`,
         this.configureModuleValidationFailed
       );
-
-      // register to task completion
       this.core.$root.$once(
         `${taskAction}-completed-${eventId}`,
         this.configureModuleCompleted
       );
 
+      const ldap = this.authMode === "ldap";
+      const data = {
+        host: this.host,
+        lets_encrypt: this.isLetsEncryptEnabled,
+        auth_mode: this.authMode,
+        user_domain: ldap ? this.userDomain : "",
+        allowed_group: ldap ? this.allowedGroup : "",
+        global_discovery: this.isGlobalDiscoveryEnabled,
+        relays: this.isRelaysEnabled,
+        backup_data: this.isBackupDataEnabled,
+      };
+      if (!ldap && this.isPasswordActive) {
+        data.admin_password = this.adminPassword;
+      }
+
       const res = await to(
         this.createModuleTaskForApp(this.instanceName, {
           action: taskAction,
-          data: {
-            // TODO configuration fields
-          },
+          data,
           extra: {
-            title: this.$t("settings.configure_instance", {
+            title: this.$t("settings.instance_configuration", {
               instance: this.instanceName,
             }),
-            description: this.$t("common.processing"),
+            description: this.$t("settings.configuring"),
             eventId,
           },
         })
       );
       const err = res[0];
-
       if (err) {
         console.error(`error creating task ${taskAction}`, err);
         this.error.configureModule = this.getErrorMessage(err);
@@ -263,8 +800,6 @@ export default {
     },
     configureModuleCompleted() {
       this.loading.configureModule = false;
-
-      // reload configuration
       this.getConfiguration();
     },
   },
@@ -273,4 +808,19 @@ export default {
 
 <style scoped lang="scss">
 @import "../styles/carbon-utils";
+.mg-bottom {
+  margin-bottom: $spacing-06;
+}
+
+.mg-bottom-md {
+  margin-bottom: $spacing-05;
+}
+
+.mg-top {
+  margin-top: $spacing-07;
+}
+
+.maxwidth {
+  max-width: 38rem;
+}
 </style>
