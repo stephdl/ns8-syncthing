@@ -54,12 +54,10 @@
     "domain_already_used_in_traefik": "Domaine déjà utilisé dans traefik",
     "no_route_title": "Cette instance n'a pas d'adresse web",
     "no_route_description": "Cette instance est un clone : elle a le même ID d'appareil que sa source et n'est pas démarrée. Arrêtez d'abord l'instance source, puis définissez un nouveau nom d'hôte et enregistrez pour démarrer celle-ci.",
-    "one_device_title": "Une instance correspond à un appareil Syncthing",
     "one_device_description": "Toute personne qui se connecte à cette instance voit et gère tous ses dossiers et appareils. Installez une autre instance pour chaque personne ou équipe qui a besoin de ses propres dossiers.",
     "authentication": "Connexion à l'interface web",
     "auth_mode_local": "Compte admin local",
     "auth_mode_ldap": "Membres d'un groupe d'un domaine utilisateur",
-    "admin_account_info_title": "Le compte admin",
     "admin_account_info_set": "Le nom d'utilisateur est admin. Son mot de passe est conservé quand vous passez à la connexion par domaine, vous pouvez donc revenir en arrière à tout moment.",
     "admin_account_info_first": "Le nom d'utilisateur est admin. Choisissez son mot de passe maintenant : en attendant, personne ne peut se connecter.",
     "change_admin_password": "Changer le mot de passe admin",
@@ -71,7 +69,6 @@
     "no_user_domain_title": "Aucun domaine utilisateur",
     "no_user_domain_description": "Créez ou rejoignez un domaine utilisateur (OpenLDAP ou Active Directory) pour permettre à ses utilisateurs de se connecter à Syncthing.",
     "go_to_domains": "Aller à Domaines et utilisateurs",
-    "ldap_info_title": "Connexion avec les comptes du domaine",
     "ldap_info_description": "Les membres du groupe choisi se connectent avec leur nom d'utilisateur et leur mot de passe. Les autres utilisateurs du domaine sont refusés.",
     "user_domain": "Domaine utilisateur",
     "choose_user_domain": "Choisir un domaine utilisateur",
@@ -80,8 +77,7 @@
     "choose_allowed_group": "Choisir un groupe",
     "allowed_group_helper": "Seuls les membres de ce groupe peuvent se connecter",
     "network": "Réseau",
-    "sync_ports_title": "Ports de synchronisation ouverts dans le pare-feu",
-    "sync_ports_description": "Les autres appareils se connectent à ce nœud sur le port {tcp}/TCP et {udp}/UDP. Si le nœud est derrière un routeur, redirigez ces ports vers lui.",
+    "sync_ports_title": "Ports de synchronisation",
     "global_discovery": "Découverte globale",
     "global_discovery_tooltip": "Annonce l'adresse de cet appareil aux serveurs de découverte publics de Syncthing, afin que les autres appareils le trouvent grâce à son ID d'appareil.",
     "relays": "Relais",
@@ -93,8 +89,9 @@
     "backup_data_off_description": "Après une restauration, les dossiers reviennent vides et sont remplis de nouveau depuis les autres appareils. Les fichiers qui existent uniquement sur cet appareil sont perdus.",
     "admin_password_too_long": "Utilisez au plus 72 octets",
     "allowed_group_not_found": "Ce groupe n'existe pas dans le domaine utilisateur",
-    "folders_path_title": "Où créer les dossiers",
-    "folders_path_description": "Dans l'interface web de Syncthing, créez les dossiers sous /var/syncthing/data, le chemin par défaut. Seul ce chemin est conservé entre les redémarrages et inclus dans la sauvegarde. Les fichiers placés ailleurs sont perdus au redémarrage de l'application."
+    "folders_path_description": "Dans l'interface web de Syncthing, créez les dossiers sous /var/syncthing/data, le chemin par défaut. Seul ce chemin est conservé entre les redémarrages et inclus dans la sauvegarde. Les fichiers placés ailleurs sont perdus au redémarrage de l'application.",
+    "network_help": "Les autres appareils se connectent à ce nœud directement, ou via la découverte et les relais publics.",
+    "sync_ports_help": "Ouverts dans le pare-feu du nœud. Redirigez-les sur votre routeur si le nœud est derrière."
   },
   "about": {
     "title": "À propos"

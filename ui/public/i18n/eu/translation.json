@@ -54,12 +54,10 @@
     "domain_already_used_in_traefik": "Domeinua dagoeneko erabiltzen da traefik-en",
     "no_route_title": "Instantzia honek ez du web helbiderik",
     "no_route_description": "Instantzia hau klon bat da: jatorriaren gailu ID bera du eta ez dago abiarazita. Gelditu lehenengo jatorrizko instantzia, gero ezarri ostalari-izen berri bat eta gorde hau abiarazteko.",
-    "one_device_title": "Instantzia bat Syncthing gailu bat da",
     "one_device_description": "Instantzia honetan saioa hasten duen orok bere karpeta eta gailu guztiak ikusten eta kudeatzen ditu. Instalatu beste instantzia bat karpeta propioak behar dituen pertsona edo talde bakoitzarentzat.",
     "authentication": "Web interfazeko saio-hasiera",
     "auth_mode_local": "Admin kontu lokala",
     "auth_mode_ldap": "Erabiltzaile-domeinu bateko talde bateko kideak",
-    "admin_account_info_title": "Admin kontua",
     "admin_account_info_set": "Erabiltzaile-izena admin da. Bere pasahitza gorde egiten da domeinu bidezko saio-hasierara aldatzen duzunean, beraz edonoiz itzul zaitezke.",
     "admin_account_info_first": "Erabiltzaile-izena admin da. Aukeratu orain bere pasahitza: ordura arte inork ezin du saioa hasi.",
     "change_admin_password": "Aldatu admin pasahitza",
@@ -71,7 +69,6 @@
     "no_user_domain_title": "Erabiltzaile-domeinurik ez",
     "no_user_domain_description": "Sortu edo batu erabiltzaile-domeinu batera (OpenLDAP edo Active Directory), bere erabiltzaileek Syncthing-en saioa has dezaten.",
     "go_to_domains": "Joan Domeinuak eta erabiltzaileak atalera",
-    "ldap_info_title": "Saio-hasiera domeinuko kontuekin",
     "ldap_info_description": "Aukeratutako taldeko kideek erabiltzaile-izenarekin eta pasahitzarekin hasten dute saioa. Domeinuko gainerako erabiltzaileak baztertzen dira.",
     "user_domain": "Erabiltzaile-domeinua",
     "choose_user_domain": "Aukeratu erabiltzaile-domeinu bat",
@@ -80,8 +77,7 @@
     "choose_allowed_group": "Aukeratu talde bat",
     "allowed_group_helper": "Talde honetako kideek soilik has dezakete saioa",
     "network": "Sarea",
-    "sync_ports_title": "Suebakian irekitako sinkronizazio-atakak",
-    "sync_ports_description": "Beste gailuak nodo honetara konektatzen dira {tcp}/TCP eta {udp}/UDP atakan. Nodoa router baten atzean badago, birbidali ataka horiek nodora.",
+    "sync_ports_title": "Sinkronizazio atakak",
     "global_discovery": "Aurkikuntza globala",
     "global_discovery_tooltip": "Gailu honen helbidea Syncthing-en aurkikuntza-zerbitzari publikoetara iragartzen du, beste gailuek bere gailu IDaren bidez aurki dezaten.",
     "relays": "Errelayak",
@@ -93,8 +89,9 @@
     "backup_data_off_description": "Leheneratu ondoren karpetak hutsik itzultzen dira eta beste gailuetatik berriz betetzen dira. Gailu honetan soilik dauden fitxategiak galdu egiten dira.",
     "admin_password_too_long": "Erabili gehienez 72 byte",
     "allowed_group_not_found": "Talde hau ez dago erabiltzaile domeinuan",
-    "folders_path_title": "Non sortu karpetak",
-    "folders_path_description": "Syncthing web interfazean, sortu karpetak /var/syncthing/data azpian, bide lehenetsian. Bide hau bakarrik gordetzen da berrabiaraztean eta babeskopian sartzen da. Beste bideetako fitxategiak galdu egiten dira aplikazioa berrabiaraztean."
+    "folders_path_description": "Syncthing web interfazean, sortu karpetak /var/syncthing/data azpian, bide lehenetsian. Bide hau bakarrik gordetzen da berrabiaraztean eta babeskopian sartzen da. Beste bideetako fitxategiak galdu egiten dira aplikazioa berrabiaraztean.",
+    "network_help": "Beste gailuak nodo honetara zuzenean konektatzen dira, edo aurkikuntza eta errele publikoen bidez.",
+    "sync_ports_help": "Nodoaren suebakian irekita. Birbideratu itzazu bideratzailean nodoa horren atzean badago."
   },
   "about": {
     "title": "Honi buruz"
