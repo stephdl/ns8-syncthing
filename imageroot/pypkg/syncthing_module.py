@@ -9,6 +9,7 @@ import json
 import os
 import re
 import secrets
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -106,6 +107,18 @@ def wait_ready(timeout=90):
             last_error = ex
         time.sleep(2)
     raise SyncthingError(f"Syncthing did not answer within {timeout}s: {last_error}")
+
+
+def restart():
+    """Ask Syncthing to restart, then wait until it answers again."""
+    try:
+        # No retry: a second POST would restart it twice
+        request("POST", "/rest/system/restart", retries=0)
+    except SyncthingError as ex:
+        # The socket may close before the answer: wait_ready() tells if it came back
+        print(f"Restart request: {ex}", file=sys.stderr)
+    time.sleep(2)
+    wait_ready()
 
 
 def write_state_exclude(backup_data, path=None):

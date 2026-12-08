@@ -10,7 +10,6 @@
 
 import os
 import sys
-import time
 
 import agent
 from agent.ldapproxy import Ldapproxy
@@ -98,9 +97,7 @@ def apply_auth(admin_password_set):
             sm.request("PATCH", "/rest/config/gui", {"authMode": "ldap"})
         if restart_needed:
             log("Restarting Syncthing to load the new LDAP settings")
-            sm.request("POST", "/rest/system/restart")
-            time.sleep(2)
-            sm.wait_ready()
+            sm.restart()
         log(f"LDAP login enabled for group {group} of {user_domain}")
         return True
     if not admin_password_set:
@@ -123,9 +120,7 @@ def main():
     restart = sm.request("GET", "/rest/config/restart-required")
     if restart and restart.get("requiresRestart"):
         log("Syncthing asks for a restart to apply the settings")
-        sm.request("POST", "/rest/system/restart")
-        time.sleep(2)
-        sm.wait_ready()
+        sm.restart()
     return 0 if ok else 1
 
 
