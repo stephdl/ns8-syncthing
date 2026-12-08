@@ -5,7 +5,9 @@ Syncthing keeps folders in sync between computers, phones and servers, peer to p
 encrypted. The NS8 instance is an always-on device the others sync with.
 
 One instance is one Syncthing device. Everyone who logs in to its web interface sees all its
-folders and devices. Install one instance for each person or team that needs its own folders.
+folders and devices, but each device only gets the folders shared with it. Run one shared
+instance managed by IT, or one instance per person or team: see
+[Two ways to run it](docs/admin-guide.md#two-ways-to-run-it).
 
 The web interface logs in with a local `admin` account, or with the members of one group of an
 NS8 user domain, OpenLDAP or Active Directory.
@@ -25,8 +27,8 @@ flowchart LR
 
 - [Admin guide](docs/admin-guide.md): install, sync ports, login modes, network, folders,
   backup, restore, clone, troubleshooting.
-- [User guide](docs/user-guide.md): for the people who sync their files. Log in, connect a
-  device, share a folder.
+- [User guide](docs/user-guide.md): for the people who sync their files. Install a client,
+  connect it to the server, share a folder, with screenshots.
 - [Architecture](docs/architecture.md): ports, container, units, volumes, settings flow, LDAP
   login, backup, actions.
 
@@ -66,7 +68,8 @@ one.
 
 ## Known limits
 
-- Every user of an instance sees all its folders. Use one instance per person or team.
+- Syncthing has no user accounts. Everyone who logs in to an instance manages all its folders.
+  Keep the login to IT on a shared instance, or use one instance per person or team.
 - Folders must stay under `/var/syncthing/data`. Files elsewhere are lost at the next restart.
 - On OpenLDAP only direct members of the allowed group can log in. Active Directory accepts
   nested groups.

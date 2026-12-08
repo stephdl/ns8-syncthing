@@ -2,25 +2,84 @@
 
 This guide is for the NS8 administrator who installs and runs Syncthing.
 
+## What you can do with it
+
+The instance is an always-on Syncthing device in your server room. People sync their folders
+between their laptop, desktop and phone through it, and the cluster backup keeps a copy.
+
+- Keep work folders the same on several devices of one person.
+- Collect files from phones and laptops on the server, backed up every night.
+- Share a team folder: every device of the team gets the same files.
+
+Syncthing has no web page to open files and no public share link. The files live in plain
+folders on each device. For that, use Nextcloud or a similar module.
+
 ## What an instance is
 
-One instance is one Syncthing device, with one device ID. Everyone who logs in to its web
-interface sees and manages all its folders and all its devices. There is no per-user folder
-inside an instance.
+One instance is one Syncthing device, with one device ID. Syncthing has no user accounts: the
+login only protects its web interface. Everyone who logs in sees and manages all its folders
+and all its devices.
 
-Install one instance for each person or team that needs its own folders. Two instances never
-share settings, even on the same node.
+Access to the files is per device, not per login. A device gets only the folders shared with
+it. A folder shared with the devices of Alice never reaches the devices of Bob, even on the
+same instance.
+
+## Two ways to run it
 
 ```mermaid
 flowchart LR
-    subgraph NS8["NS8 cluster"]
-        A["syncthing1<br/>team A"]
-        B["syncthing2<br/>team B"]
+    subgraph shared["Shared instance, run by IT"]
+        S["syncthing1"]
     end
-    PA1["Laptop of Alice"] <--> A
-    PA2["Phone of Alice"] <--> A
-    PB1["Desktop of Bob"] <--> B
+    A1["Laptop of Alice"] <-- "folder alice" --> S
+    A2["Phone of Alice"] <-- "folder alice" --> S
+    B1["Desktop of Bob"] <-- "folder bob" --> S
+    B2["Laptop of Bob"] <-- "folder team" --> S
+    A1 <-- "folder team" --> S
 ```
+
+| | Shared instance, run by IT | One instance per person or team |
+| --- | --- | --- |
+| Who logs in to the web interface | The IT team only | Each person or team |
+| Who adds devices and folders | IT, on request | The users themselves |
+| Instances, ports, host names | One | One set per person or team |
+| Folders an admin can see | All | Only those of their own instance |
+| Good for | Most companies, from a few to a few hundred people | Autonomous teams, sensitive folders IT must not manage |
+
+### Shared instance, run by IT
+
+Install one instance. Set the login to the local `admin` account, or to a small IT group of the
+user domain. Users never open the web interface of the server.
+
+For each person:
+
+1. The person installs Syncthing on their devices and sends you each device ID. The
+   [User guide](user-guide.md#connect-your-device-to-the-server) shows where to find it.
+2. Send them the device ID of the server, from the Status page.
+3. In the server web interface, add each device with **Add Remote Device**. Name it after the
+   person and the device, for example `Alice laptop`.
+4. Create a folder for the person, under `/var/syncthing/data`, and share it with their
+   devices only.
+5. The person accepts the server and the folder on each device.
+
+For a team folder, create one folder and share it with the devices of every member.
+
+When a person leaves, remove their devices in the server web interface. Their copies stop
+syncing at once. The files stay on the server and in the backup.
+
+Use **Device Group** and **Folder Group** in the Syncthing web interface to sort devices and
+folders by person or team.
+
+### One instance per person or team
+
+Install one instance for each person or team that manages its own folders. Set the domain login
+with a group that holds only that person or team. Each instance has its own host name, its own
+sync ports and its own backup.
+
+The users follow the whole [User guide](user-guide.md) on their own instance.
+
+Each instance runs its own Syncthing and asks the node for three ports. Past a few dozen
+instances on one node, the shared instance is easier to run.
 
 ## Install
 
