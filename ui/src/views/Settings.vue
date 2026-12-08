@@ -7,6 +7,7 @@
     <cv-row>
       <cv-column class="page-title">
         <h2>{{ $t("settings.title") }}</h2>
+        <p class="page-subtitle">{{ $t("settings.one_device_description") }}</p>
       </cv-column>
     </cv-row>
     <cv-row v-if="error.getConfiguration">
@@ -31,327 +32,340 @@
     </cv-row>
     <cv-row>
       <cv-column>
-        <NsInlineNotification
-          kind="info"
-          :title="$t('settings.one_device_title')"
-          :description="$t('settings.one_device_description')"
-          :showCloseButton="false"
-        />
-      </cv-column>
-    </cv-row>
-    <cv-row>
-      <cv-column>
-        <cv-tile light>
-          <cv-form @submit.prevent="configureModule">
-            <!-- web access -->
-            <h4 class="mg-bottom-md">{{ $t("settings.web_access") }}</h4>
-            <NsTextInput
-              :label="$t('settings.syncthing_fqdn')"
-              placeholder="sync.example.org"
-              v-model.trim="host"
-              class="mg-bottom"
-              :invalid-message="$t(error.host)"
-              :disabled="stillLoading"
-              ref="host"
-            />
-            <NsToggle
-              value="letsEncrypt"
-              :label="core.$t('apps_lets_encrypt.request_https_certificate')"
-              v-model="isLetsEncryptEnabled"
-              :disabled="stillLoading"
-              class="mg-bottom"
-            >
-              <template #tooltip>
-                <div class="mg-bottom-sm">
-                  {{ core.$t("apps_lets_encrypt.lets_encrypt_tips") }}
-                </div>
-                <div class="mg-bottom-sm">
-                  <cv-link @click="goToCertificates">
-                    {{ core.$t("apps_lets_encrypt.go_to_tls_certificates") }}
-                  </cv-link>
-                </div>
-              </template>
-              <template slot="text-left">{{
-                $t("settings.disabled")
-              }}</template>
-              <template slot="text-right">{{
-                $t("settings.enabled")
-              }}</template>
-            </NsToggle>
-            <NsInlineNotification
-              v-if="isLetsEncryptCurrentlyEnabled && !isLetsEncryptEnabled"
-              kind="warning"
-              :title="
-                core.$t('apps_lets_encrypt.lets_encrypt_disabled_warning')
-              "
-              :description="
-                core.$t(
-                  'apps_lets_encrypt.lets_encrypt_disabled_warning_description',
-                  {
-                    node: status.node_ui_name
-                      ? status.node_ui_name
-                      : status.node,
-                  }
-                )
-              "
-              :showCloseButton="false"
-            />
-            <!-- login to the web interface -->
-            <h4 class="mg-bottom-md mg-top">
-              {{ $t("settings.authentication") }}
-            </h4>
-            <cv-radio-group vertical class="mg-bottom maxwidth">
-              <cv-radio-button
-                :label="$t('settings.auth_mode_local')"
-                value="local"
-                v-model="authMode"
-                :disabled="stillLoading"
-                ref="auth_mode"
-              />
-              <cv-radio-button
-                :label="$t('settings.auth_mode_ldap')"
-                value="ldap"
-                v-model="authMode"
-                :disabled="stillLoading"
-              />
-            </cv-radio-group>
-            <template v-if="authMode === 'local'">
-              <NsInlineNotification
-                kind="info"
-                :title="$t('settings.admin_account_info_title')"
-                :description="
-                  isAdminPasswordSet
-                    ? $t('settings.admin_account_info_set')
-                    : $t('settings.admin_account_info_first')
-                "
-                :showCloseButton="false"
-              />
-              <NsToggle
-                v-if="isAdminPasswordSet"
-                key="changeAdminPassword"
-                value="changeAdminPassword"
-                :label="$t('settings.change_admin_password')"
-                v-model="isChangePassword"
-                :disabled="stillLoading"
-                class="mg-bottom"
-              >
-                <template slot="text-left">{{
-                  $t("settings.disabled")
-                }}</template>
-                <template slot="text-right">{{
-                  $t("settings.enabled")
-                }}</template>
-              </NsToggle>
-              <NsPasswordInput
-                v-if="isPasswordActive"
-                key="adminPassword"
-                v-model="adminPassword"
-                :newPasswordLabel="$t('settings.admin_password')"
-                :confirmPasswordLabel="$t('settings.admin_password_confirm')"
-                :newPasswordInvalidMessage="$t(error.admin_password)"
-                :confirmPasswordInvalidMessage="
-                  $t(error.admin_password_confirm)
-                "
-                :passwordHideLabel="core.$t('password.hide_password')"
-                :passwordShowLabel="core.$t('password.show_password')"
-                :lengthLabel="core.$t('password.long_enough')"
-                :lowercaseLabel="core.$t('password.lowercase_letter')"
-                :uppercaseLabel="core.$t('password.uppercase_letter')"
-                :numberLabel="core.$t('password.number')"
-                :symbolLabel="core.$t('password.symbol')"
-                :equalLabel="core.$t('password.equal')"
-                :focus="focusPasswordField"
-                :minLength="8"
-                :disabled="stillLoading"
-                @passwordValidation="onAdminPasswordValidation"
-                class="mg-bottom maxwidth"
-              />
-            </template>
-            <template v-else>
-              <NsInlineNotification
-                v-if="!loading.getConfiguration && !userDomainOptions.length"
-                kind="warning"
-                :title="$t('settings.no_user_domain_title')"
-                :description="$t('settings.no_user_domain_description')"
-                :actionLabel="$t('settings.go_to_domains')"
-                @action="goToDomains"
-                :showCloseButton="false"
-              />
-              <template v-else>
-                <NsInlineNotification
-                  kind="info"
-                  :title="$t('settings.ldap_info_title')"
-                  :description="$t('settings.ldap_info_description')"
-                  :showCloseButton="false"
-                />
-                <NsComboBox
-                  v-model="userDomain"
-                  :title="$t('settings.user_domain')"
-                  :label="$t('settings.choose_user_domain')"
-                  :options="userDomainOptions"
-                  :autoFilter="true"
-                  :autoHighlight="true"
-                  :invalid-message="$t(error.user_domain)"
+        <cv-form @submit.prevent="configureModule">
+          <cv-tile light class="settings-section">
+            <cv-row>
+              <cv-column :sm="4" :md="8" :lg="16" class="section-head">
+                <h4 class="section-title">{{ $t("settings.web_access") }}</h4>
+              </cv-column>
+              <cv-column :sm="4" :md="8" :lg="16" class="section-fields">
+                <NsTextInput
+                  :label="$t('settings.syncthing_fqdn')"
+                  placeholder="sync.example.org"
+                  v-model.trim="host"
+                  class="mg-bottom"
+                  :invalid-message="$t(error.host)"
                   :disabled="stillLoading"
-                  class="mg-bottom maxwidth"
-                  ref="user_domain"
+                  ref="host"
                 />
-                <NsComboBox
-                  :key="allowedGroupComboKey"
-                  v-model="allowedGroup"
-                  :title="$t('settings.allowed_group')"
+                <NsToggle
+                  value="letsEncrypt"
                   :label="
-                    loading.listDomainGroups
-                      ? $t('common.loading')
-                      : $t('settings.choose_allowed_group')
+                    core.$t('apps_lets_encrypt.request_https_certificate')
                   "
-                  :options="allowedGroupOptions"
-                  :autoFilter="true"
-                  :autoHighlight="true"
-                  :invalid-message="$t(error.allowed_group)"
-                  :helper-text="$t('settings.allowed_group_helper')"
-                  :disabled="
-                    stillLoading || loading.listDomainGroups || !userDomain
-                  "
-                  class="mg-bottom maxwidth"
-                  ref="allowed_group"
-                />
+                  v-model="isLetsEncryptEnabled"
+                  :disabled="stillLoading"
+                  class="mg-bottom"
+                >
+                  <template #tooltip>
+                    <div class="mg-bottom-sm">
+                      {{ core.$t("apps_lets_encrypt.lets_encrypt_tips") }}
+                    </div>
+                    <div class="mg-bottom-sm">
+                      <cv-link @click="goToCertificates">
+                        {{
+                          core.$t("apps_lets_encrypt.go_to_tls_certificates")
+                        }}
+                      </cv-link>
+                    </div>
+                  </template>
+                  <template slot="text-left">{{
+                    $t("settings.disabled")
+                  }}</template>
+                  <template slot="text-right">{{
+                    $t("settings.enabled")
+                  }}</template>
+                </NsToggle>
                 <NsInlineNotification
-                  v-if="error.listDomainGroups"
-                  kind="error"
-                  :title="$t('action.list-domain-groups')"
-                  :description="error.listDomainGroups"
+                  v-if="isLetsEncryptCurrentlyEnabled && !isLetsEncryptEnabled"
+                  kind="warning"
+                  :title="
+                    core.$t('apps_lets_encrypt.lets_encrypt_disabled_warning')
+                  "
+                  :description="
+                    core.$t(
+                      'apps_lets_encrypt.lets_encrypt_disabled_warning_description',
+                      {
+                        node: status.node_ui_name
+                          ? status.node_ui_name
+                          : status.node,
+                      }
+                    )
+                  "
                   :showCloseButton="false"
                 />
-              </template>
-            </template>
-
-            <!-- network -->
-            <h4 class="mg-bottom-md mg-top">
-              {{ $t("settings.network") }}
-            </h4>
-            <NsInlineNotification
-              v-if="!loading.getConfiguration && syncPorts.tcp"
-              kind="info"
-              :title="$t('settings.sync_ports_title')"
-              :description="
-                $t('settings.sync_ports_description', {
-                  tcp: syncPorts.tcp,
-                  udp: syncPorts.udp,
-                })
-              "
-              :showCloseButton="false"
-            />
-            <NsToggle
-              value="globalDiscovery"
-              :label="$t('settings.global_discovery')"
-              v-model="isGlobalDiscoveryEnabled"
-              :disabled="stillLoading"
-              class="mg-bottom"
-            >
-              <template #tooltip>
-                {{ $t("settings.global_discovery_tooltip") }}
-              </template>
-              <template slot="text-left">{{
-                $t("settings.disabled")
-              }}</template>
-              <template slot="text-right">{{
-                $t("settings.enabled")
-              }}</template>
-            </NsToggle>
-            <NsToggle
-              value="relays"
-              :label="$t('settings.relays')"
-              v-model="isRelaysEnabled"
-              :disabled="stillLoading"
-              class="mg-bottom"
-            >
-              <template #tooltip>
-                {{ $t("settings.relays_tooltip") }}
-              </template>
-              <template slot="text-left">{{
-                $t("settings.disabled")
-              }}</template>
-              <template slot="text-right">{{
-                $t("settings.enabled")
-              }}</template>
-            </NsToggle>
-
-            <!-- backup -->
-            <h4 class="mg-bottom-md mg-top">
-              {{ $t("settings.backup") }}
-            </h4>
-            <NsInlineNotification
-              kind="info"
-              :title="$t('settings.folders_path_title')"
-              :description="$t('settings.folders_path_description')"
-              :showCloseButton="false"
-            />
-            <NsToggle
-              value="backupData"
-              :label="$t('settings.backup_data')"
-              v-model="isBackupDataEnabled"
-              :disabled="stillLoading"
-              class="mg-bottom"
-            >
-              <template #tooltip>
-                {{ $t("settings.backup_data_tooltip") }}
-              </template>
-              <template slot="text-left">{{
-                $t("settings.disabled")
-              }}</template>
-              <template slot="text-right">{{
-                $t("settings.enabled")
-              }}</template>
-            </NsToggle>
-            <NsInlineNotification
-              v-if="!loading.getConfiguration && !isBackupDataEnabled"
-              kind="warning"
-              :title="$t('settings.backup_data_off_title')"
-              :description="$t('settings.backup_data_off_description')"
-              :showCloseButton="false"
-            />
-
-            <NsInlineNotification
-              v-if="error.configureModule"
-              kind="error"
-              :title="$t('action.configure-module')"
-              :description="error.configureModule"
-              :showCloseButton="false"
-            />
-            <NsInlineNotification
-              v-if="error.getStatus"
-              kind="error"
-              :title="$t('action.get-status')"
-              :description="error.getStatus"
-              :showCloseButton="false"
-            />
-            <NsInlineNotification
-              v-if="validationErrorDetails.length"
-              kind="error"
-              :title="core.$t('apps_lets_encrypt.cannot_obtain_certificate')"
-              :showCloseButton="false"
-            >
-              <template #description>
-                <div class="flex flex-col gap-2">
-                  <div
-                    v-for="(detail, index) in validationErrorDetails"
-                    :key="index"
+              </cv-column>
+            </cv-row>
+          </cv-tile>
+          <cv-tile light class="settings-section">
+            <cv-row>
+              <cv-column :sm="4" :md="8" :lg="16" class="section-head">
+                <h4 class="section-title">
+                  {{ $t("settings.authentication") }}
+                </h4>
+              </cv-column>
+              <cv-column :sm="4" :md="8" :lg="16" class="section-fields">
+                <cv-radio-group vertical class="mg-bottom maxwidth">
+                  <cv-radio-button
+                    :label="$t('settings.auth_mode_local')"
+                    value="local"
+                    v-model="authMode"
+                    :disabled="stillLoading"
+                    ref="auth_mode"
+                  />
+                  <cv-radio-button
+                    :label="$t('settings.auth_mode_ldap')"
+                    value="ldap"
+                    v-model="authMode"
+                    :disabled="stillLoading"
+                  />
+                </cv-radio-group>
+                <template v-if="authMode === 'local'">
+                  <p class="tile-help">
+                    {{
+                      isAdminPasswordSet
+                        ? $t("settings.admin_account_info_set")
+                        : $t("settings.admin_account_info_first")
+                    }}
+                  </p>
+                  <NsToggle
+                    v-if="isAdminPasswordSet"
+                    key="changeAdminPassword"
+                    value="changeAdminPassword"
+                    :label="$t('settings.change_admin_password')"
+                    v-model="isChangePassword"
+                    :disabled="stillLoading"
+                    class="mg-bottom"
                   >
-                    {{ detail }}
-                  </div>
+                    <template slot="text-left">{{
+                      $t("settings.disabled")
+                    }}</template>
+                    <template slot="text-right">{{
+                      $t("settings.enabled")
+                    }}</template>
+                  </NsToggle>
+                  <NsPasswordInput
+                    v-if="isPasswordActive"
+                    key="adminPassword"
+                    v-model="adminPassword"
+                    :newPasswordLabel="$t('settings.admin_password')"
+                    :confirmPasswordLabel="
+                      $t('settings.admin_password_confirm')
+                    "
+                    :newPasswordInvalidMessage="$t(error.admin_password)"
+                    :confirmPasswordInvalidMessage="
+                      $t(error.admin_password_confirm)
+                    "
+                    :passwordHideLabel="core.$t('password.hide_password')"
+                    :passwordShowLabel="core.$t('password.show_password')"
+                    :lengthLabel="core.$t('password.long_enough')"
+                    :lowercaseLabel="core.$t('password.lowercase_letter')"
+                    :uppercaseLabel="core.$t('password.uppercase_letter')"
+                    :numberLabel="core.$t('password.number')"
+                    :symbolLabel="core.$t('password.symbol')"
+                    :equalLabel="core.$t('password.equal')"
+                    :focus="focusPasswordField"
+                    :minLength="8"
+                    :disabled="stillLoading"
+                    @passwordValidation="onAdminPasswordValidation"
+                    class="mg-bottom maxwidth"
+                  />
+                </template>
+                <template v-else>
+                  <NsInlineNotification
+                    v-if="
+                      !loading.getConfiguration && !userDomainOptions.length
+                    "
+                    kind="warning"
+                    :title="$t('settings.no_user_domain_title')"
+                    :description="$t('settings.no_user_domain_description')"
+                    :actionLabel="$t('settings.go_to_domains')"
+                    @action="goToDomains"
+                    :showCloseButton="false"
+                  />
+                  <template v-else>
+                    <p class="tile-help">
+                      {{ $t("settings.ldap_info_description") }}
+                    </p>
+                    <NsComboBox
+                      v-model="userDomain"
+                      :title="$t('settings.user_domain')"
+                      :label="$t('settings.choose_user_domain')"
+                      :options="userDomainOptions"
+                      :autoFilter="true"
+                      :autoHighlight="true"
+                      :invalid-message="$t(error.user_domain)"
+                      :disabled="stillLoading"
+                      class="mg-bottom maxwidth"
+                      ref="user_domain"
+                    />
+                    <NsComboBox
+                      :key="allowedGroupComboKey"
+                      v-model="allowedGroup"
+                      :title="$t('settings.allowed_group')"
+                      :label="
+                        loading.listDomainGroups
+                          ? $t('common.loading')
+                          : $t('settings.choose_allowed_group')
+                      "
+                      :options="allowedGroupOptions"
+                      :autoFilter="true"
+                      :autoHighlight="true"
+                      :invalid-message="$t(error.allowed_group)"
+                      :helper-text="$t('settings.allowed_group_helper')"
+                      :disabled="
+                        stillLoading || loading.listDomainGroups || !userDomain
+                      "
+                      class="mg-bottom maxwidth"
+                      ref="allowed_group"
+                    />
+                    <NsInlineNotification
+                      v-if="error.listDomainGroups"
+                      kind="error"
+                      :title="$t('action.list-domain-groups')"
+                      :description="error.listDomainGroups"
+                      :showCloseButton="false"
+                    />
+                  </template>
+                </template>
+              </cv-column>
+            </cv-row>
+          </cv-tile>
+          <cv-tile light class="settings-section">
+            <cv-row>
+              <cv-column :sm="4" :md="8" :lg="16" class="section-head">
+                <h4 class="section-title">{{ $t("settings.network") }}</h4>
+                <p class="section-help">{{ $t("settings.network_help") }}</p>
+              </cv-column>
+              <cv-column :sm="4" :md="8" :lg="16" class="section-fields">
+                <div v-if="syncPorts.tcp" class="ports mg-bottom">
+                  <span class="ports-label">{{
+                    $t("settings.sync_ports_title")
+                  }}</span>
+                  <span class="ports-value">{{
+                    $t("status.sync_ports_value", {
+                      tcp: syncPorts.tcp,
+                      udp: syncPorts.udp,
+                    })
+                  }}</span>
+                  <p class="tile-help">{{ $t("settings.sync_ports_help") }}</p>
                 </div>
-              </template>
-            </NsInlineNotification>
-            <NsButton
-              kind="primary"
-              :icon="Save20"
-              :loading="loading.configureModule"
-              :disabled="stillLoading"
-              >{{ $t("settings.save") }}</NsButton
-            >
-          </cv-form>
-        </cv-tile>
+                <NsToggle
+                  value="globalDiscovery"
+                  :label="$t('settings.global_discovery')"
+                  v-model="isGlobalDiscoveryEnabled"
+                  :disabled="stillLoading"
+                  class="mg-bottom"
+                >
+                  <template #tooltip>
+                    {{ $t("settings.global_discovery_tooltip") }}
+                  </template>
+                  <template slot="text-left">{{
+                    $t("settings.disabled")
+                  }}</template>
+                  <template slot="text-right">{{
+                    $t("settings.enabled")
+                  }}</template>
+                </NsToggle>
+                <NsToggle
+                  value="relays"
+                  :label="$t('settings.relays')"
+                  v-model="isRelaysEnabled"
+                  :disabled="stillLoading"
+                  class="mg-bottom"
+                >
+                  <template #tooltip>
+                    {{ $t("settings.relays_tooltip") }}
+                  </template>
+                  <template slot="text-left">{{
+                    $t("settings.disabled")
+                  }}</template>
+                  <template slot="text-right">{{
+                    $t("settings.enabled")
+                  }}</template>
+                </NsToggle>
+              </cv-column>
+            </cv-row>
+          </cv-tile>
+          <cv-tile light class="settings-section">
+            <cv-row>
+              <cv-column :sm="4" :md="8" :lg="16" class="section-head">
+                <h4 class="section-title">{{ $t("settings.backup") }}</h4>
+                <p class="section-help">
+                  {{ $t("settings.folders_path_description") }}
+                </p>
+              </cv-column>
+              <cv-column :sm="4" :md="8" :lg="16" class="section-fields">
+                <NsToggle
+                  value="backupData"
+                  :label="$t('settings.backup_data')"
+                  v-model="isBackupDataEnabled"
+                  :disabled="stillLoading"
+                  class="mg-bottom"
+                >
+                  <template #tooltip>
+                    {{ $t("settings.backup_data_tooltip") }}
+                  </template>
+                  <template slot="text-left">{{
+                    $t("settings.disabled")
+                  }}</template>
+                  <template slot="text-right">{{
+                    $t("settings.enabled")
+                  }}</template>
+                </NsToggle>
+                <NsInlineNotification
+                  v-if="!loading.getConfiguration && !isBackupDataEnabled"
+                  kind="warning"
+                  :title="$t('settings.backup_data_off_title')"
+                  :description="$t('settings.backup_data_off_description')"
+                  :showCloseButton="false"
+                />
+              </cv-column>
+            </cv-row>
+          </cv-tile>
+          <cv-row>
+            <cv-column>
+              <NsInlineNotification
+                v-if="error.configureModule"
+                kind="error"
+                :title="$t('action.configure-module')"
+                :description="error.configureModule"
+                :showCloseButton="false"
+              />
+              <NsInlineNotification
+                v-if="error.getStatus"
+                kind="error"
+                :title="$t('action.get-status')"
+                :description="error.getStatus"
+                :showCloseButton="false"
+              />
+              <NsInlineNotification
+                v-if="validationErrorDetails.length"
+                kind="error"
+                :title="core.$t('apps_lets_encrypt.cannot_obtain_certificate')"
+                :showCloseButton="false"
+              >
+                <template #description>
+                  <div class="flex flex-col gap-2">
+                    <div
+                      v-for="(detail, index) in validationErrorDetails"
+                      :key="index"
+                    >
+                      {{ detail }}
+                    </div>
+                  </div>
+                </template>
+              </NsInlineNotification>
+              <NsButton
+                kind="primary"
+                :icon="Save20"
+                :loading="loading.configureModule"
+                :disabled="stillLoading"
+                >{{ $t("settings.save") }}</NsButton
+              >
+            </cv-column>
+          </cv-row>
+        </cv-form>
       </cv-column>
     </cv-row>
   </cv-grid>
@@ -832,5 +846,44 @@ export default {
 
 .maxwidth {
   max-width: 38rem;
+}
+
+.page-subtitle {
+  margin-top: $spacing-03;
+  max-width: 48rem;
+  color: $text-02;
+}
+
+.settings-section {
+  margin-bottom: $spacing-05;
+}
+
+.section-title {
+  margin-bottom: $spacing-05;
+}
+
+.section-help {
+  margin-bottom: $spacing-06;
+  max-width: 48rem;
+  color: $text-02;
+}
+
+.section-fields {
+  max-width: 40rem;
+}
+
+.tile-help {
+  margin-bottom: $spacing-06;
+  max-width: 38rem;
+  color: $text-02;
+}
+
+.ports {
+  max-width: 38rem;
+}
+
+.ports-label {
+  font-weight: 600;
+  margin-right: $spacing-03;
 }
 </style>

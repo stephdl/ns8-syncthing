@@ -54,12 +54,10 @@
     "domain_already_used_in_traefik": "Domínio já usado no traefik",
     "no_route_title": "Esta instância não tem endereço web",
     "no_route_description": "Esta instância é um clone: tem o mesmo ID de dispositivo da origem e não está iniciada. Pare primeiro a instância de origem, depois defina um novo nome de anfitrião e guarde para iniciar esta.",
-    "one_device_title": "Uma instância é um dispositivo Syncthing",
     "one_device_description": "Quem inicia sessão nesta instância vê e gere todas as suas pastas e dispositivos. Instale outra instância para cada pessoa ou equipa que precise das suas próprias pastas.",
     "authentication": "Início de sessão na interface web",
     "auth_mode_local": "Conta admin local",
     "auth_mode_ldap": "Membros de um grupo de um domínio de utilizadores",
-    "admin_account_info_title": "A conta admin",
     "admin_account_info_set": "O nome de utilizador é admin. A palavra-passe é mantida quando passa para o início de sessão por domínio, por isso pode voltar atrás a qualquer momento.",
     "admin_account_info_first": "O nome de utilizador é admin. Escolha agora a palavra-passe: até lá ninguém pode iniciar sessão.",
     "change_admin_password": "Alterar a palavra-passe do admin",
@@ -71,7 +69,6 @@
     "no_user_domain_title": "Sem domínio de utilizadores",
     "no_user_domain_description": "Crie ou junte-se a um domínio de utilizadores (OpenLDAP ou Active Directory) para permitir que os seus utilizadores iniciem sessão no Syncthing.",
     "go_to_domains": "Ir para Domínios e utilizadores",
-    "ldap_info_title": "Início de sessão com contas do domínio",
     "ldap_info_description": "Os membros do grupo escolhido iniciam sessão com o nome de utilizador e a palavra-passe. Os outros utilizadores do domínio são recusados.",
     "user_domain": "Domínio de utilizadores",
     "choose_user_domain": "Escolha um domínio de utilizadores",
@@ -80,8 +77,7 @@
     "choose_allowed_group": "Escolha um grupo",
     "allowed_group_helper": "Só os membros deste grupo podem iniciar sessão",
     "network": "Rede",
-    "sync_ports_title": "Portas de sincronização abertas na firewall",
-    "sync_ports_description": "Os outros dispositivos ligam-se a este nó na porta {tcp}/TCP e {udp}/UDP. Se o nó estiver atrás de um router, reencaminhe estas portas para ele.",
+    "sync_ports_title": "Portas de sincronização",
     "global_discovery": "Descoberta global",
     "global_discovery_tooltip": "Anuncia o endereço deste dispositivo aos servidores de descoberta públicos do Syncthing, para que os outros dispositivos o encontrem pelo seu ID de dispositivo.",
     "relays": "Relays",
@@ -93,8 +89,9 @@
     "backup_data_off_description": "Após uma restauração, as pastas voltam vazias e são preenchidas de novo a partir dos outros dispositivos. Os ficheiros que existem apenas neste dispositivo perdem-se.",
     "admin_password_too_long": "Use no máximo 72 bytes",
     "allowed_group_not_found": "Este grupo não existe no domínio de utilizadores",
-    "folders_path_title": "Onde criar as pastas",
-    "folders_path_description": "Na interface web do Syncthing, crie as pastas em /var/syncthing/data, o caminho predefinido. Só este caminho é mantido entre reinícios e incluído na cópia de segurança. Os ficheiros noutros caminhos perdem-se ao reiniciar a aplicação."
+    "folders_path_description": "Na interface web do Syncthing, crie as pastas em /var/syncthing/data, o caminho predefinido. Só este caminho é mantido entre reinícios e incluído na cópia de segurança. Os ficheiros noutros caminhos perdem-se ao reiniciar a aplicação.",
+    "network_help": "Os outros dispositivos ligam-se a este nó diretamente, ou através da descoberta e dos relés públicos.",
+    "sync_ports_help": "Abertas na firewall do nó. Reencaminhe-as no router se o nó estiver atrás de um."
   },
   "about": {
     "title": "Acerca de"

@@ -54,12 +54,10 @@
     "domain_already_used_in_traefik": "Dominio ya usado en traefik",
     "no_route_title": "Esta instancia no tiene dirección web",
     "no_route_description": "Esta instancia es un clon: tiene el mismo ID de dispositivo que su origen y no está iniciada. Detén primero la instancia de origen, luego define un nuevo nombre de host y guarda para iniciar esta.",
-    "one_device_title": "Una instancia es un dispositivo Syncthing",
     "one_device_description": "Quien inicia sesión en esta instancia ve y gestiona todas sus carpetas y dispositivos. Instala otra instancia para cada persona o equipo que necesite sus propias carpetas.",
     "authentication": "Inicio de sesión en la interfaz web",
     "auth_mode_local": "Cuenta admin local",
     "auth_mode_ldap": "Miembros de un grupo de un dominio de usuarios",
-    "admin_account_info_title": "La cuenta admin",
     "admin_account_info_set": "El nombre de usuario es admin. Su contraseña se conserva cuando cambias al inicio de sesión por dominio, así que puedes volver atrás en cualquier momento.",
     "admin_account_info_first": "El nombre de usuario es admin. Elige ahora su contraseña: hasta entonces nadie puede iniciar sesión.",
     "change_admin_password": "Cambiar la contraseña de admin",
@@ -71,7 +69,6 @@
     "no_user_domain_title": "Sin dominio de usuarios",
     "no_user_domain_description": "Crea o únete a un dominio de usuarios (OpenLDAP o Active Directory) para que sus usuarios puedan iniciar sesión en Syncthing.",
     "go_to_domains": "Ir a Dominios y usuarios",
-    "ldap_info_title": "Inicio de sesión con cuentas del dominio",
     "ldap_info_description": "Los miembros del grupo elegido inician sesión con su nombre de usuario y contraseña. Los demás usuarios del dominio son rechazados.",
     "user_domain": "Dominio de usuarios",
     "choose_user_domain": "Elige un dominio de usuarios",
@@ -80,8 +77,7 @@
     "choose_allowed_group": "Elige un grupo",
     "allowed_group_helper": "Solo los miembros de este grupo pueden iniciar sesión",
     "network": "Red",
-    "sync_ports_title": "Puertos de sincronización abiertos en el firewall",
-    "sync_ports_description": "Los demás dispositivos se conectan a este nodo por el puerto {tcp}/TCP y {udp}/UDP. Si el nodo está detrás de un router, redirige estos puertos hacia él.",
+    "sync_ports_title": "Puertos de sincronización",
     "global_discovery": "Descubrimiento global",
     "global_discovery_tooltip": "Anuncia la dirección de este dispositivo a los servidores de descubrimiento públicos de Syncthing, para que otros dispositivos lo encuentren por su ID de dispositivo.",
     "relays": "Relés",
@@ -93,8 +89,9 @@
     "backup_data_off_description": "Tras una restauración, las carpetas vuelven vacías y se rellenan de nuevo desde los otros dispositivos. Los archivos que solo existen en este dispositivo se pierden.",
     "admin_password_too_long": "Use como máximo 72 bytes",
     "allowed_group_not_found": "Este grupo no existe en el dominio de usuarios",
-    "folders_path_title": "Dónde crear las carpetas",
-    "folders_path_description": "En la interfaz web de Syncthing, cree las carpetas en /var/syncthing/data, la ruta predeterminada. Solo esta ruta se conserva entre reinicios y se incluye en la copia de seguridad. Los archivos en otras rutas se pierden al reiniciar la aplicación."
+    "folders_path_description": "En la interfaz web de Syncthing, cree las carpetas en /var/syncthing/data, la ruta predeterminada. Solo esta ruta se conserva entre reinicios y se incluye en la copia de seguridad. Los archivos en otras rutas se pierden al reiniciar la aplicación.",
+    "network_help": "Los demás dispositivos se conectan a este nodo directamente, o mediante el descubrimiento y los relés públicos.",
+    "sync_ports_help": "Abiertos en el cortafuegos del nodo. Redirígalos en su router si el nodo está detrás de uno."
   },
   "about": {
     "title": "Acerca de"

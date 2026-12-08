@@ -54,12 +54,10 @@
     "domain_already_used_in_traefik": "Domain already used in traefik",
     "no_route_title": "This instance has no web address",
     "no_route_description": "This instance is a clone: it has the same device ID as its source and is not started. Stop the source instance first, then set a new host name and save to start this one.",
-    "one_device_title": "One instance is one Syncthing device",
     "one_device_description": "Everyone who logs in to this instance sees and manages all its folders and devices. Install another instance for each person or team that needs its own folders.",
     "authentication": "Login to the web interface",
     "auth_mode_local": "Local admin account",
     "auth_mode_ldap": "Members of a group of a user domain",
-    "admin_account_info_title": "The admin account",
     "admin_account_info_set": "The user name is admin. Its password is kept when you switch to domain login, so you can switch back at any time.",
     "admin_account_info_first": "The user name is admin. Choose its password now: until then nobody can log in.",
     "change_admin_password": "Change the admin password",
@@ -71,7 +69,6 @@
     "no_user_domain_title": "No user domain",
     "no_user_domain_description": "Create or join a user domain (OpenLDAP or Active Directory) to let its users log in to Syncthing.",
     "go_to_domains": "Go to Domains and users",
-    "ldap_info_title": "Login with domain accounts",
     "ldap_info_description": "Members of the chosen group log in with their user name and password. Other users of the domain are refused.",
     "user_domain": "User domain",
     "choose_user_domain": "Choose a user domain",
@@ -80,8 +77,7 @@
     "choose_allowed_group": "Choose a group",
     "allowed_group_helper": "Only members of this group can log in",
     "network": "Network",
-    "sync_ports_title": "Sync ports open in the firewall",
-    "sync_ports_description": "Other devices connect to this node on port {tcp}/TCP and {udp}/UDP. If the node is behind a router, forward these ports to it.",
+    "sync_ports_title": "Sync ports",
     "global_discovery": "Global discovery",
     "global_discovery_tooltip": "Announce the address of this device to the public Syncthing discovery servers, so other devices find it by its device ID.",
     "relays": "Relays",
@@ -93,8 +89,9 @@
     "backup_data_off_description": "After a restore the folders come back empty and are filled again from the other devices. Files that exist only on this device are lost.",
     "admin_password_too_long": "Use at most 72 bytes",
     "allowed_group_not_found": "This group does not exist in the user domain",
-    "folders_path_title": "Where to create folders",
-    "folders_path_description": "In the Syncthing web interface, create folders under /var/syncthing/data, the default path. Only this path is kept across restarts and included in the backup. Files in other paths are lost when the application restarts."
+    "folders_path_description": "In the Syncthing web interface, create folders under /var/syncthing/data, the default path. Only this path is kept across restarts and included in the backup. Files in other paths are lost when the application restarts.",
+    "network_help": "Other devices connect to this node directly, or through the public discovery and relays.",
+    "sync_ports_help": "Open in the node firewall. Forward them on your router when the node is behind one."
   },
   "about": {
     "title": "About"

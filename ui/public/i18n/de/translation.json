@@ -54,12 +54,10 @@
     "domain_already_used_in_traefik": "Domain wird bereits in traefik verwendet",
     "no_route_title": "Diese Instanz hat keine Webadresse",
     "no_route_description": "Diese Instanz ist ein Klon: Sie hat dieselbe Geräte-ID wie ihre Quelle und ist nicht gestartet. Stoppen Sie zuerst die Quellinstanz, legen Sie dann einen neuen Hostnamen fest und speichern Sie, um diese zu starten.",
-    "one_device_title": "Eine Instanz ist ein Syncthing-Gerät",
     "one_device_description": "Alle, die sich an dieser Instanz anmelden, sehen und verwalten alle ihre Ordner und Geräte. Installieren Sie für jede Person oder jedes Team mit eigenen Ordnern eine weitere Instanz.",
     "authentication": "Anmeldung an der Weboberfläche",
     "auth_mode_local": "Lokales Admin-Konto",
     "auth_mode_ldap": "Mitglieder einer Gruppe einer Benutzerdomäne",
-    "admin_account_info_title": "Das Admin-Konto",
     "admin_account_info_set": "Der Benutzername ist admin. Das Passwort bleibt erhalten, wenn Sie zur Domänenanmeldung wechseln. So können Sie jederzeit zurückwechseln.",
     "admin_account_info_first": "Der Benutzername ist admin. Wählen Sie jetzt das Passwort: Bis dahin kann sich niemand anmelden.",
     "change_admin_password": "Admin-Passwort ändern",
@@ -71,7 +69,6 @@
     "no_user_domain_title": "Keine Benutzerdomäne",
     "no_user_domain_description": "Erstellen Sie eine Benutzerdomäne (OpenLDAP oder Active Directory) oder treten Sie einer bei, damit sich ihre Benutzer an Syncthing anmelden können.",
     "go_to_domains": "Zu Domänen und Benutzer",
-    "ldap_info_title": "Anmeldung mit Domänenkonten",
     "ldap_info_description": "Mitglieder der gewählten Gruppe melden sich mit Benutzername und Passwort an. Andere Benutzer der Domäne werden abgewiesen.",
     "user_domain": "Benutzerdomäne",
     "choose_user_domain": "Benutzerdomäne wählen",
@@ -80,8 +77,7 @@
     "choose_allowed_group": "Gruppe wählen",
     "allowed_group_helper": "Nur Mitglieder dieser Gruppe können sich anmelden",
     "network": "Netzwerk",
-    "sync_ports_title": "In der Firewall geöffnete Synchronisierungsports",
-    "sync_ports_description": "Andere Geräte verbinden sich mit diesem Knoten über Port {tcp}/TCP und {udp}/UDP. Steht der Knoten hinter einem Router, leiten Sie diese Ports an ihn weiter.",
+    "sync_ports_title": "Sync-Ports",
     "global_discovery": "Globale Erkennung",
     "global_discovery_tooltip": "Gibt die Adresse dieses Geräts an die öffentlichen Syncthing-Erkennungsserver bekannt, damit andere Geräte es über seine Geräte-ID finden.",
     "relays": "Relays",
@@ -93,8 +89,9 @@
     "backup_data_off_description": "Nach einer Wiederherstellung sind die Ordner leer und werden von den anderen Geräten neu gefüllt. Dateien, die nur auf diesem Gerät existieren, gehen verloren.",
     "admin_password_too_long": "Verwenden Sie höchstens 72 Bytes",
     "allowed_group_not_found": "Diese Gruppe existiert nicht in der Benutzerdomain",
-    "folders_path_title": "Wo Ordner anlegen",
-    "folders_path_description": "Legen Sie Ordner in der Syncthing-Weboberfläche unter /var/syncthing/data an, dem Standardpfad. Nur dieser Pfad bleibt bei Neustarts erhalten und ist in der Sicherung enthalten. Dateien in anderen Pfaden gehen beim Neustart der Anwendung verloren."
+    "folders_path_description": "Legen Sie Ordner in der Syncthing-Weboberfläche unter /var/syncthing/data an, dem Standardpfad. Nur dieser Pfad bleibt bei Neustarts erhalten und ist in der Sicherung enthalten. Dateien in anderen Pfaden gehen beim Neustart der Anwendung verloren.",
+    "network_help": "Andere Geräte verbinden sich direkt mit diesem Knoten oder über die öffentliche Erkennung und Relays.",
+    "sync_ports_help": "In der Firewall des Knotens geöffnet. Leiten Sie sie am Router weiter, wenn der Knoten dahinter steht."
   },
   "about": {
     "title": "Über"
