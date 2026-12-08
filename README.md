@@ -65,8 +65,8 @@ Settings:
 - `auth_mode`: `local` for the `admin` account, `ldap` for the members of
   `allowed_group` in `user_domain`. The admin password is kept in LDAP mode,
   so the local login can come back at any time.
-- `admin_password`: omit it to keep the current one. At least 8 characters
-  with lowercase and uppercase letters, a number and a symbol.
+- `admin_password`: omit it to keep the current one. From 8 characters to
+  72 bytes, with lowercase and uppercase letters, a number and a symbol.
 - `global_discovery`: announce the device to the public discovery servers.
 - `relays`: use the public relays when a direct connection is not possible.
 - `backup_data`: include the synchronized files in the cluster backup. The
@@ -96,6 +96,9 @@ Volumes:
 - `syncthing-data`: the synchronized folders. New folders default to
   `/var/syncthing/data`. This volume can go on an additional disk.
 
+Create every folder under `/var/syncthing/data`. The container is recreated at
+each start: files written to another path are lost, and they are not backed up.
+
 `bin/syncthing-apply-config` pushes the NS8 settings into Syncthing through its
 REST API, with the API key stored in `state/secrets/syncthing.env`. It runs from
 `configure-module`, `update-module` and the `user-domain-changed` event.
@@ -121,7 +124,8 @@ cluster, the login goes back to the local admin account.
 A clone has the same device ID as its source. Two running copies of one device
 would fight over the same files, so a clone is left stopped and without web
 route. Stop the source first, then save the Settings page of the clone with a
-new host name.
+new host name. The core starts the clone for a few seconds before the module
+stops it: peers may see the device twice for that time.
 
 ## Uninstall
 
