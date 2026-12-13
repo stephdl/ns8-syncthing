@@ -17,7 +17,7 @@ reponame="syncthing"
 # Node.js 25+ no longer ships Corepack, install it from npm
 # renovate: datasource=npm packageName=corepack
 corepack_version=0.37.0
-syncthing_image="docker.io/syncthing/syncthing:2.1.7"
+syncthing_image="docker.io/syncthing/syncthing:2.2.0"
 
 # Show the Syncthing version in the About page: the module version does not tell it
 metadata_file="ui/public/metadata.json"
