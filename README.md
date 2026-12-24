@@ -87,3 +87,7 @@ the module. LDAP login, backup, restore and clone are not covered in CI.
 
 The [Test module](.github/workflows/test-module.yml) workflow runs them on a QEMU node after
 each image publication.
+
+The unit tests in [tests/unit/](tests/unit/) cover the LDAP group filter, the backup exclude list
+and the password rules. Run them with `tests/unit/run.sh`: only podman is needed. The
+[Publish images](.github/workflows/publish-images.yml) workflow runs them before the image build.
