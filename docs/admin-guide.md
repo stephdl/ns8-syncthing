@@ -55,7 +55,8 @@ For each person:
 
 1. The person installs Syncthing on their devices and sends you each device ID. The
    [User guide](user-guide.md#connect-your-device-to-the-server) shows where to find it.
-2. Send them the device ID of the server, from the Status page.
+2. Send them the device ID of the server, and its address when global discovery is off. Both
+   are on the Status page, under **Connect a device**.
 3. In the server web interface, add each device with **Add Remote Device**. Name it after the
    person and the device, for example `Alice laptop`.
 4. Create a folder for the person, under `/var/syncthing/data`, and share it with their
@@ -124,13 +125,14 @@ public resolvers for up to 30 minutes.
 Without Let's Encrypt, Traefik serves a self-signed certificate and the browser shows a
 warning. HTTP is always redirected to HTTPS: the login sends a password.
 
-The host name is only for the web interface. Devices do not use it to sync.
+Devices can also use the host name, in the address shown on the Status page. It must resolve to
+this node.
 
 ## Settings
 
 | Field | Meaning |
 | --- | --- |
-| Syncthing host name | Host name of the web interface. It must contain a dot and must not be used by another route. Changing it restarts the instance. |
+| Syncthing host name | Host name of the web interface, also used in the address given to devices. It must contain a dot and must not be used by another route. Changing it restarts the instance. |
 | Let's Encrypt | Request a certificate for the host name. |
 | Login to the web interface | **Local admin account** or **Members of a group of a user domain**. |
 | Admin password | Password of the `admin` account. Required at the first save in local mode, then leave the toggle off to keep it. From 8 characters to 72 bytes, with lowercase and uppercase letters, a number and a symbol. |
@@ -181,10 +183,37 @@ Without a port forward, devices still connect through:
   encrypted end to end, but the relays are slower.
 
 Turn both off only when every device reaches the node directly, for example on a LAN or a VPN.
-Then add the node address by hand on each device: `tcp://<node address>:<sync TCP port>`.
+Then add the address by hand on each device. The Status page shows it under **Connect a
+device**.
 
 Local discovery is always off. Its broadcast port is fixed, it would clash between instances,
 and it does not leave the container network.
+
+## Status
+
+After the first configuration, the Status page has two sections about the sync.
+
+**Synchronization** shows the warnings, then the folders, the connected devices and the size of
+the synchronized files. It shows no folder name and no device name. A "-" means that the value
+is unknown, for example when Syncthing is stopped.
+
+**Connect a device** shows the device ID and the address of the server, the sync ports and a
+link to the [User guide](user-guide.md).
+
+| Warning | What to do |
+| --- | --- |
+| Syncthing does not answer | Check the logs. No other warning shows meanwhile. |
+| The sync ports are not open | Check the logs. |
+| Folders do not sync | Open Syncthing to see why. |
+| Files will be lost | Move the folder under `/var/syncthing/data` before the next restart. |
+| The disk is almost full | Less than 10% is free. Free some space or use a larger disk. |
+| No device has connected for more than 7 days | Check the firewall and the router. |
+| The user domain no longer exists | Choose another login in Settings. |
+| Nobody can log in to Syncthing | Set a password for the admin account in Settings. |
+| This instance has no web address | Save the settings again. |
+
+An information also shows when a device or a folder waits for approval. Accept only the devices
+you know. A device that is offline is normal and gives no warning.
 
 ## Folders
 
