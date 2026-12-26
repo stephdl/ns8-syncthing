@@ -52,16 +52,16 @@ for (const call of ["getStatus", "getSyncStatus"]) {
 
 test("clean stop", () => {
   const services = [appDown, podDown];
-  expect(state({ running: false, services }), "not_answering", services);
+  expect(state({ running: false, services }), "stopped", services);
 });
 
 test("crash loop with both units active", () => {
-  expect(state({ running: false }), "not_answering");
+  expect(state({ running: false }), "unknown");
 });
 
 test("not answering and get-status in error", () => {
   const error = { getStatus: "x" };
-  expect(state({ running: false, error, services: [] }), "not_answering");
+  expect(state({ running: false, error, services: [] }), "unknown");
 });
 
 test("get-sync-status in error, units active", () => {

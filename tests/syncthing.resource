@@ -39,6 +39,12 @@ Syncthing is running
     ${status} =    Get sync status    ${instance}
     Should Be True    ${status}[running]
 
+Start syncthing again
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user start syncthing.service
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
+
 Login code
     [Documentation]    Post the login form through Traefik. 204 means accepted, 403 refused.
     [Arguments]    ${user}    ${pass}

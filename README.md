@@ -89,6 +89,6 @@ The [Test module](.github/workflows/test-module.yml) workflow runs them on a QEM
 each image publication.
 
 The unit tests in [tests/unit/](tests/unit/) cover the LDAP group filter, the backup exclude list,
-the password rules and the services state of the Status page. Run them with `tests/unit/run.sh`:
+the password rules, and the services state and the warnings of the Status page. Run them with `tests/unit/run.sh`:
 only podman is needed. `tests/unit/run.sh ui` runs the Status page tests only. The
 [Publish images](.github/workflows/publish-images.yml) workflow runs them before the image build.

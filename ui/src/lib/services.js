@@ -18,14 +18,11 @@ export function servicesState({ loading, error, host, running, services }) {
   const down = error.getStatus
     ? []
     : services.filter((service) => !service.active || service.failed);
-  // the units can look healthy during a crash loop, so they are not asked here
-  if (!error.getConfiguration && !error.getSyncStatus && !running) {
-    return result("not_answering", down);
-  }
   if (down.length) {
     return result("stopped", down);
   }
-  if (CALLS.some((call) => error[call])) {
+  // the units can look healthy during a crash loop
+  if (CALLS.some((call) => error[call]) || !running) {
     return result("unknown");
   }
   return result(services.length ? "running" : "no_services");

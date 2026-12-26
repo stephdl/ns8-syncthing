@@ -22,12 +22,6 @@ Firewall ports
     ${out} =    Execute Command    firewall-cmd --info-service=${module_id}
     RETURN    ${out}
 
-Start syncthing again
-    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user start syncthing.service
-    ...    return_rc=True    return_stdout=False
-    Should Be Equal As Integers    ${rc}    0
-    Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
-
 Status should have all its fields
     [Arguments]    ${status}
     ${fields} =    Evaluate    sorted($status)
