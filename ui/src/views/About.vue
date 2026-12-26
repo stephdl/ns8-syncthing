@@ -70,7 +70,7 @@
                   class="version-skeleton"
                 ></cv-skeleton-text>
                 <span v-else>
-                  {{ version }}
+                  {{ version || "-" }}
                   <template v-if="app.upstream_name">
                     ({{ app.upstream_name }})</template
                   >
@@ -277,7 +277,8 @@ export default {
         }
       }
       const app = apps.find((el) => el.id == this.instanceName);
-      this.version = app.version;
+      // the instance can be missing from the list
+      this.version = app ? app.version : "";
       this.loading.version = false;
     },
   },
