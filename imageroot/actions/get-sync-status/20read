@@ -11,11 +11,12 @@ import agent
 import syncthing_module as sm
 
 status = {"running": False, "device_id": "", "version": "", "folders": 0, "devices": 0, "connected_devices": 0}
+# One retry only: the Status page waits for this answer when Syncthing is stopped
 try:
-    system = sm.request("GET", "/rest/system/status", timeout=5)
-    version = sm.request("GET", "/rest/system/version", timeout=5)
-    config = sm.request("GET", "/rest/config", timeout=5)
-    connections = sm.request("GET", "/rest/system/connections", timeout=5)
+    system = sm.request("GET", "/rest/system/status", timeout=5, retries=1)
+    version = sm.request("GET", "/rest/system/version", timeout=5, retries=1)
+    config = sm.request("GET", "/rest/config", timeout=5, retries=1)
+    connections = sm.request("GET", "/rest/system/connections", timeout=5, retries=1)
 except sm.SyncthingError as ex:
     print(agent.SD_WARNING + f"Syncthing not reachable: {ex}", file=sys.stderr)
 else:

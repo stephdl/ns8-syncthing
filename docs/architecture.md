@@ -194,6 +194,6 @@ runs the apply script. A failure of the apply script there is logged, not fatal.
 
 The image is pinned in [build-images.sh](../build-images.sh) and updated by Renovate:
 
-- Syncthing `2.1.7`
+- Syncthing `2.2.0`
 
 A Syncthing major needs a manual merge: see [renovate.json](../renovate.json).
