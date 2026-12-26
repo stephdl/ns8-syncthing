@@ -211,7 +211,7 @@ It also holds the web sessions: everyone logs in again after a restore or a move
 
 | Operation | Device ID | Web route | State after |
 | --- | --- | --- | --- |
-| Restore | Kept | Same host name | Started. Let's Encrypt off: enable it again in Settings. |
+| Restore | Kept | Same host name | Started. Let's Encrypt off: enable it again in Settings. The source keeps running, unless you replace it. |
 | Move (clone with replace) | Kept | Same host name | Started. Let's Encrypt off. The source is removed. |
 | Clone | Same as the source | None | Stopped |
 
@@ -223,6 +223,16 @@ empty and fill again from the other devices. Files that only existed on this nod
 If the user domain of the instance does not exist on the target cluster, the login switches to
 the local `admin` account. If no admin password was ever set, a random one is set: choose a new
 one in Settings.
+
+You can restore next to the running source, without replacing it. The copy has the same host
+name, login and device ID. Two devices with one ID can disturb the sync, and the web address can
+open either one. Choose the one to keep and remove the other.
+
+The restore is refused when another application uses the host name. Remove the stopped instance
+it leaves.
+
+A backup made with version 0.0.5 or older cannot be restored next to its source on the same
+node.
 
 ### Clone
 
