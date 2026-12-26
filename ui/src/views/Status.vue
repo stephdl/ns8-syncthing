@@ -82,63 +82,6 @@
               </div>
             </template>
           </NsInfoCard>
-          <!-- syncthing device -->
-          <NsInfoCard
-            light
-            :title="$t('status.device')"
-            :description="
-              syncStatus.running
-                ? syncStatus.version
-                : $t('status.syncthing_not_running')
-            "
-            :icon="DataShare32"
-            :loading="
-              loading.getSyncStatus || loading.getConfiguration || isRestarting
-            "
-            :isErrorShown="error.getSyncStatus"
-            :errorTitle="$t('action.get-sync-status')"
-            :errorDescription="error.getSyncStatus"
-            class="min-height-card"
-          >
-            <template slot="content">
-              <div class="card-rows">
-                <div v-if="syncStatus.device_id" class="card-row device-id">
-                  <NsCodeSnippet
-                    :copyTooltip="$t('status.copy_to_clipboard')"
-                    :copy-feedback="$t('status.copied_to_clipboard')"
-                    :feedback-aria-label="$t('status.copied_to_clipboard')"
-                    :wrap-text="true"
-                    hideExpandButton
-                    >{{ syncStatus.device_id }}</NsCodeSnippet
-                  >
-                </div>
-                <div class="card-row info-row">
-                  <span class="label">{{ $t("status.sync_ports") }}</span>
-                  <span>{{
-                    $t("status.sync_ports_value", {
-                      tcp: syncPorts.tcp || "-",
-                      udp: syncPorts.udp || "-",
-                    })
-                  }}</span>
-                </div>
-                <div class="card-row info-row">
-                  <span class="label">{{ $t("status.folders") }}</span>
-                  <span>{{ syncStatus.folders }}</span>
-                </div>
-                <div class="card-row info-row">
-                  <span class="label">{{
-                    $t("status.connected_devices")
-                  }}</span>
-                  <span>{{
-                    $t("status.connected_devices_value", {
-                      connected: syncStatus.connected_devices,
-                      total: syncStatus.devices,
-                    })
-                  }}</span>
-                </div>
-              </div>
-            </template>
-          </NsInfoCard>
           <!-- application -->
           <NsInfoCard
             light
@@ -231,6 +174,175 @@
         </div>
       </cv-column>
     </cv-row>
+    <template v-if="!isNotConfigured">
+      <!-- synchronization -->
+      <cv-row>
+        <cv-column class="page-subtitle">
+          <h4>{{ $t("status.synchronization") }}</h4>
+        </cv-column>
+      </cv-row>
+      <cv-row v-if="error.getSyncStatus && !isRestarting">
+        <cv-column>
+          <NsInlineNotification
+            kind="error"
+            :title="$t('action.get-sync-status')"
+            :description="error.getSyncStatus"
+            :showCloseButton="false"
+          />
+        </cv-column>
+      </cv-row>
+      <cv-row v-if="notifications.length">
+        <cv-column>
+          <NsInlineNotification
+            v-for="item in notifications"
+            :key="item.id"
+            :kind="item.kind"
+            :title="item.title"
+            :description="item.description"
+            :actionLabel="item.actionLabel"
+            :showCloseButton="false"
+            @action="runAction(item.action)"
+          />
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column>
+          <div
+            class="card-grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4"
+          >
+            <NsInfoCard
+              light
+              :title="isSyncKnown ? String(syncStatus.folders) : '-'"
+              :description="$t('status.folders')"
+              :icon="Folders32"
+              :loading="isSyncLoading"
+              class="min-height-card"
+            >
+              <template slot="content">
+                <div v-if="isSyncKnown && !isSyncLoading" class="card-rows">
+                  <div class="card-row">{{ foldersLine }}</div>
+                  <div v-if="foldersTag" class="card-row">
+                    <cv-tag
+                      :kind="foldersTag.kind"
+                      :label="foldersTag.label"
+                    ></cv-tag>
+                  </div>
+                </div>
+              </template>
+            </NsInfoCard>
+            <NsInfoCard
+              light
+              :title="devicesTitle"
+              :description="$t('status.connected_devices')"
+              :icon="Devices32"
+              :loading="isSyncLoading"
+              class="min-height-card"
+            >
+              <template slot="content">
+                <div v-if="isSyncKnown && !isSyncLoading" class="card-rows">
+                  <div v-if="devicesLine" class="card-row">
+                    {{ devicesLine }}
+                  </div>
+                </div>
+              </template>
+            </NsInfoCard>
+            <NsInfoCard
+              light
+              :title="filesTitle"
+              :description="$t('status.synchronized_files')"
+              :icon="DataVolume32"
+              :loading="isSyncLoading"
+              class="min-height-card"
+            >
+              <template slot="content">
+                <div v-if="isSyncKnown && !isSyncLoading" class="card-rows">
+                  <div class="card-row">{{ filesLine }}</div>
+                  <div class="card-row">
+                    <NsButton
+                      kind="ghost"
+                      :icon="ArrowRight20"
+                      @click="goToAppPage(instanceName, 'settings')"
+                    >
+                      {{ $t("status.go_to_settings") }}
+                    </NsButton>
+                  </div>
+                </div>
+              </template>
+            </NsInfoCard>
+          </div>
+        </cv-column>
+      </cv-row>
+      <!-- connect a device -->
+      <cv-row>
+        <cv-column class="page-subtitle">
+          <h4>{{ $t("status.connect_device") }}</h4>
+        </cv-column>
+      </cv-row>
+      <cv-row>
+        <cv-column>
+          <cv-tile light>
+            <cv-skeleton-text
+              v-if="loading.getConfiguration"
+              :paragraph="true"
+              :line-count="6"
+            ></cv-skeleton-text>
+            <div v-else class="connect">
+              <p class="connect-intro">
+                {{ $t("status.connect_device_description") }}
+              </p>
+              <div class="connect-values">
+                <div class="field">
+                  <div class="label">{{ $t("status.device_id") }}</div>
+                  <cv-skeleton-text
+                    v-if="isSyncLoading"
+                    :paragraph="true"
+                    :line-count="2"
+                  ></cv-skeleton-text>
+                  <NsCodeSnippet
+                    v-else-if="isSyncKnown && syncStatus.device_id"
+                    :copyTooltip="$t('status.copy_to_clipboard')"
+                    :copy-feedback="$t('status.copied_to_clipboard')"
+                    :feedback-aria-label="$t('status.copied_to_clipboard')"
+                    :wrap-text="true"
+                    hideExpandButton
+                    >{{ syncStatus.device_id }}</NsCodeSnippet
+                  >
+                  <div v-else>-</div>
+                </div>
+                <div class="field">
+                  <div class="label">{{ $t("status.server_address") }}</div>
+                  <NsCodeSnippet
+                    v-if="serverAddress"
+                    :copyTooltip="$t('status.copy_address')"
+                    :copy-feedback="$t('status.copied_to_clipboard')"
+                    :feedback-aria-label="$t('status.copied_to_clipboard')"
+                    :wrap-text="true"
+                    hideExpandButton
+                    >{{ serverAddress }}</NsCodeSnippet
+                  >
+                  <div v-else>-</div>
+                  <div v-if="config.global_discovery === false" class="helper">
+                    {{ $t("status.discovery_off") }}
+                  </div>
+                </div>
+                <div class="field">
+                  <div class="label">{{ $t("status.sync_ports") }}</div>
+                  <div>{{ syncPortsLine }}</div>
+                  <div class="helper">{{ $t("status.sync_ports_help") }}</div>
+                </div>
+                <cv-link
+                  href="https://github.com/stephdl/ns8-syncthing/blob/main/docs/user-guide.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {{ $t("status.open_user_guide") }}
+                </cv-link>
+              </div>
+            </div>
+          </cv-tile>
+        </cv-column>
+      </cv-row>
+    </template>
     <!-- services -->
     <cv-row>
       <cv-column class="page-subtitle">
@@ -248,16 +360,6 @@
       </cv-column>
     </cv-row>
     <template v-else>
-      <cv-row v-if="servicesSection.state === 'not_answering'">
-        <cv-column>
-          <NsInlineNotification
-            kind="warning"
-            :title="$t('status.warning_not_answering_title')"
-            :description="$t('status.warning_not_answering_description')"
-            :showCloseButton="false"
-          />
-        </cv-column>
-      </cv-row>
       <cv-row v-if="servicesSection.services.length">
         <cv-column>
           <div
@@ -278,7 +380,7 @@
           </div>
         </cv-column>
       </cv-row>
-      <cv-row v-else-if="servicesSection.state !== 'not_answering'">
+      <cv-row v-else>
         <cv-column>
           <cv-tile light>
             <NsEmptyState :title="servicesTitle">
@@ -446,12 +548,16 @@ import {
   IconService,
   UtilService,
   PageTitleService,
+  Filters,
 } from "@nethserver/ns8-ui-lib";
 import ModuleTask from "@/mixins/moduleTask";
 import { servicesState } from "@/lib/services";
+import { syncNotifications } from "@/lib/syncHealth";
 import RestartModuleModal from "@/components/RestartModuleModal.vue";
 import Restart20 from "@carbon/icons-vue/es/restart/20";
-import DataShare32 from "@carbon/icons-vue/es/data-share/32";
+import Folders32 from "@carbon/icons-vue/es/folders/32";
+import Devices32 from "@carbon/icons-vue/es/devices/32";
+import DataVolume32 from "@carbon/icons-vue/es/data-volume/32";
 
 export default {
   name: "Status",
@@ -475,8 +581,7 @@ export default {
       urlCheckInterval: null,
       isRedirectChecked: false,
       redirectTimeout: 0,
-      host: "",
-      syncPorts: { tcp: 0, udp: 0 },
+      config: {},
       syncStatus: {
         running: false,
         device_id: "",
@@ -494,7 +599,9 @@ export default {
       backupRepositories: [],
       backups: [],
       Restart20,
-      DataShare32,
+      Folders32,
+      Devices32,
+      DataVolume32,
       isShownRestartModuleModal: false,
       isRestarting: false,
       restartReads: 0,
@@ -521,6 +628,115 @@ export default {
   },
   computed: {
     ...mapState(["instanceName", "instanceLabel", "core", "appName"]),
+    host() {
+      return this.config.host || "";
+    },
+    isNotConfigured() {
+      return (
+        !this.loading.getConfiguration &&
+        !this.error.getConfiguration &&
+        !this.host
+      );
+    },
+    isSyncLoading() {
+      return this.loading.getSyncStatus || this.isRestarting;
+    },
+    // a stopped Syncthing answers 0 and a failed read keeps the old values
+    isSyncKnown() {
+      return !this.error.getSyncStatus && this.syncStatus.running;
+    },
+    foldersLine() {
+      const { folders, folder_states: states } = this.syncStatus;
+      if (folders === 0) {
+        return this.$t("status.no_folder");
+      }
+      if (!states) {
+        return "-";
+      }
+      const keys = {
+        up_to_date: "status.folders_up_to_date",
+        incomplete: "status.folders_incomplete",
+        error: "status.folders_in_error",
+        paused: "status.folders_paused",
+      };
+      return Object.keys(keys)
+        .filter((state) => states[state] > 0)
+        .map((state) =>
+          this.$tc(keys[state], states[state], {
+            count: states[state],
+          })
+        )
+        .join(", ");
+    },
+    foldersTag() {
+      const { folders, folder_states: states } = this.syncStatus;
+      if (states && states.error > 0) {
+        return { kind: "red", label: this.$t("status.in_error") };
+      }
+      if (states && folders > 0 && states.up_to_date === folders) {
+        return { kind: "green", label: this.$t("status.up_to_date") };
+      }
+      return null;
+    },
+    devicesTitle() {
+      if (!this.isSyncKnown) {
+        return "-";
+      }
+      const { devices, connected_devices } = this.syncStatus;
+      return devices
+        ? this.$t("status.connected_devices_value", {
+            connected: connected_devices,
+            total: devices,
+          })
+        : "0";
+    },
+    devicesLine() {
+      const { devices, devices_never_connected: never } = this.syncStatus;
+      if (devices === 0) {
+        return this.$t("status.no_device");
+      }
+      if (never === null) {
+        return "-";
+      }
+      return never > 0
+        ? this.$tc("status.devices_never_connected", never, { count: never })
+        : "";
+    },
+    filesTitle() {
+      const data = this.isSyncKnown && this.syncStatus.data;
+      return data ? Filters.byteFormat(data.bytes) : "-";
+    },
+    filesLine() {
+      const data = this.syncStatus.data;
+      const { getConfiguration: loading } = this.loading;
+      if (!data || loading || this.error.getConfiguration) {
+        return "-";
+      }
+      const key = this.config.backup_data
+        ? "status.files_in_backup"
+        : "status.files_not_in_backup";
+      return this.$tc(key, data.files, { count: data.files });
+    },
+    serverAddress() {
+      const port = this.config.sync_tcp_port;
+      return this.host && port ? `tcp://${this.host}:${port}` : "";
+    },
+    syncPortsLine() {
+      const { sync_tcp_port: tcp, sync_udp_port: udp } = this.config;
+      return tcp && udp
+        ? this.$t("status.sync_ports_value", { tcp, udp })
+        : "-";
+    },
+    notifications() {
+      return syncNotifications({
+        loading: this.loading,
+        error: this.error,
+        isRestarting: this.isRestarting,
+        config: this.config,
+        syncStatus: this.syncStatus,
+        now: new Date(),
+      }).map((item) => this.notificationTexts(item));
+    },
     installationNodeTitle() {
       if (this.status && this.status.node) {
         if (this.status.node_ui_name) {
@@ -608,6 +824,49 @@ export default {
     this.listBackupRepositories();
   },
   methods: {
+    notificationTexts(item) {
+      let key = `status.warning_${item.id}`;
+      if (item.kind === "info") {
+        key = `status.info_${item.id}`;
+      }
+      const values = { count: item.count, days: item.value };
+      if (item.id === "disk") {
+        values.free = Filters.byteFormat(item.value);
+      }
+      const isRoute = item.id === "no_route";
+      return {
+        ...item,
+        title: this.$tc(
+          isRoute ? "settings.no_route_title" : `${key}_title`,
+          item.count,
+          values
+        ),
+        description: this.$tc(
+          isRoute ? "settings.no_route_description" : `${key}_description`,
+          item.count,
+          values
+        ),
+        actionLabel: this.actionLabel(item.action),
+      };
+    },
+    actionLabel(action) {
+      if (action === "syncthing" && this.host) {
+        return this.$t("status.open_webapp");
+      }
+      if (action === "node" && this.status.node) {
+        return this.$t("status.go_to_node_details");
+      }
+      return action === "settings" ? this.$t("status.go_to_settings") : "";
+    },
+    runAction(action) {
+      if (action === "syncthing") {
+        this.goToWebapp();
+      } else if (action === "node") {
+        this.goToNodeDetails();
+      } else {
+        this.goToAppPage(this.instanceName, "settings");
+      }
+    },
     goToWebapp() {
       window.open(`https://${this.host}`, "_blank");
     },
@@ -626,8 +885,7 @@ export default {
       });
     },
     getConfigurationCompleted(config) {
-      this.host = config.host;
-      this.syncPorts = { tcp: config.sync_tcp_port, udp: config.sync_udp_port };
+      this.config = config;
       this.loading.getConfiguration = false;
     },
     getSyncStatus() {
@@ -814,19 +1072,34 @@ export default {
 <style scoped lang="scss">
 @import "../styles/carbon-utils";
 
-.device-id {
-  width: 100%;
-  margin-bottom: $spacing-03;
+.connect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-05 $spacing-07;
 }
 
-.info-row {
-  text-align: center;
-  margin-bottom: $spacing-02;
+.connect-intro {
+  flex: 1 1 10rem;
+  max-width: 15rem;
+}
+
+.connect-values {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.field {
+  margin-bottom: $spacing-05;
 }
 
 .label {
   font-weight: bold;
-  margin-right: $spacing-03;
+  margin-bottom: $spacing-02;
+}
+
+.helper {
+  margin-top: $spacing-02;
+  font-size: 0.75rem;
 }
 
 // the enabled tag would call syncthing-app "disabled" when all is well
