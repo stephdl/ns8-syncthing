@@ -14,14 +14,14 @@ ${FORGE_URL}    https://forge.de-labrusse.fr/ns8/updates/
 
 *** Keywords ***
 Configure local login
-    [Arguments]    ${admin_password}=${ADMIN_PASSWORD}    ${backup_data}=true
+    [Arguments]    ${admin_password}=${ADMIN_PASSWORD}    ${backup_data}=true    ${instance}=${module_id}
     ${password_field} =    Set Variable If    '${admin_password}'    "admin_password":"${admin_password}",    ${EMPTY}
-    Run task    module/${module_id}/configure-module
+    Run task    module/${instance}/configure-module
     ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"local",${password_field}"user_domain":"","allowed_group":"","global_discovery":false,"relays":false,"backup_data":${backup_data}}
 
 Configure domain login
-    [Arguments]    ${group}=g1
-    Run task    module/${module_id}/configure-module
+    [Arguments]    ${group}=g1    ${instance}=${module_id}
+    Run task    module/${instance}/configure-module
     ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"ldap","user_domain":"${user_domain}","allowed_group":"${group}","global_discovery":false,"relays":false,"backup_data":true}
 
 Get configuration
