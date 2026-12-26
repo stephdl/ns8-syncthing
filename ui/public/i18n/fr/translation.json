@@ -57,7 +57,7 @@
     "instance_configuration": "Configurer Syncthing",
     "domain_already_used_in_traefik": "Domaine déjà utilisé dans traefik",
     "no_route_title": "Cette instance n'a pas d'adresse web",
-    "no_route_description": "Cette instance est un clone : elle a le même ID d'appareil que sa source et n'est pas démarrée. Arrêtez d'abord l'instance source, puis définissez un nouveau nom d'hôte et enregistrez pour démarrer celle-ci.",
+    "no_route_description": "Enregistrez à nouveau les paramètres.",
     "one_device_description": "Toute personne qui se connecte à cette instance voit et gère tous ses dossiers et appareils. Installez une autre instance pour chaque personne ou équipe qui a besoin de ses propres dossiers.",
     "authentication": "Connexion à l'interface web",
     "auth_mode_local": "Compte admin local",

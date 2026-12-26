@@ -13,6 +13,8 @@ from agent.ldapproxy import Ldapproxy
 import syncthing_module as sm
 
 request = json.load(sys.stdin)
+# The core copies only the missing variables: the UUID of the source is only in this file
+source_uuid = agent.read_envfile("environment.clone-module").get("MODULE_UUID")
 
 admin_password = ""
 auth_mode = os.environ.get("AUTH_MODE") or "local"
@@ -35,21 +37,11 @@ data = {
     "global_discovery": os.environ.get("GLOBAL_DISCOVERY", "True") == "True",
     "relays": os.environ.get("RELAYS_ENABLED", "True") == "True",
     "backup_data": os.environ.get("BACKUP_DATA", "True") == "True",
-    "replace": bool(request.get("replace")),
+    # The running source of this clone has the host name too: that is not a conflict
+    "replace": bool(request.get("replace")) or sm.source_has_host(source_uuid, os.environ["TRAEFIK_HOST"]),
 }
 if admin_password:
     data["admin_password"] = admin_password
-
-if not request.get("replace"):
-    # Same Device ID as the source: two running copies fight over the same files.
-    # 95keep_stopped stops the clone, it stays without route until the admin saves Settings.
-    if user_domain:
-        agent.bind_user_domains([user_domain])
-    agent.set_env("AUTH_MODE", auth_mode)
-    agent.set_env("USER_DOMAIN", user_domain)
-    agent.set_env("ALLOWED_GROUP", allowed_group)
-    print(agent.SD_WARNING + "Cloned instance left stopped and without web route: stop the source, then set a new host name in Settings", file=sys.stderr)
-    sys.exit(0)
 
 configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data=data)
 agent.assert_exp(configure_retval["exit_code"] == 0, "The configure-module subtask failed!")
