@@ -2,6 +2,10 @@
 Library    SSHLibrary
 Resource    syncthing.resource
 
+*** Variables ***
+@{HEALTH_FIELDS}    folder_states    folders_outside_data    data    disk    devices_never_connected
+...    last_device_seen    pending_devices    pending_folders    listening
+
 *** Keywords ***
 Enable the forge
     # The module is published there, not in the default NS8 repositories
@@ -24,11 +28,26 @@ Start syncthing again
     Should Be Equal As Integers    ${rc}    0
     Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
 
-Status should have the six fields
+Status should have all its fields
     [Arguments]    ${status}
     ${fields} =    Evaluate    sorted($status)
-    ${expected} =    Evaluate    sorted(['running', 'device_id', 'version', 'folders', 'devices', 'connected_devices'])
+    ${expected} =    Evaluate    sorted(['running', 'device_id', 'version', 'folders', 'devices', 'connected_devices'] + $HEALTH_FIELDS)
     Should Be Equal    ${fields}    ${expected}
+
+Sync health is complete
+    ${status} =    Get sync status
+    # The folder states are null while Syncthing starts its folders
+    ${total} =    Evaluate    sum($status['folder_states'].values())
+    Should Be Equal    ${total}    ${status}[folders]
+    Should Be Equal As Integers    ${status}[folders_outside_data]    0
+    Should Be True    ${status}[data][files] >= 1
+    Should Be True    ${status}[data][bytes] > 0
+    Should Be True    ${status}[disk][size] >= ${status}[disk][free] > 0
+    Should Be Equal    ${status}[listening]    ${TRUE}
+    Should Be Equal    ${status}[pending_devices]    ${0}
+    Should Be Equal    ${status}[pending_folders]    ${0}
+    Should Be Equal    ${status}[devices_never_connected]    ${0}
+    Should Be Equal    ${status}[last_device_seen]    ${EMPTY}
 
 *** Test Cases ***
 Create the user domain
@@ -184,14 +203,20 @@ Check if the status answers when syncthing is stopped
     Should Be True    ${elapsed} < 4000    get-sync-status took ${elapsed} ms
     ${status} =    Evaluate    json.loads($json)    modules=json
     Should Not Be True    ${status}[running]
-    Status should have the six fields    ${status}
+    Status should have all its fields    ${status}
+    FOR    ${field}    IN    @{HEALTH_FIELDS}
+        Should Be Equal    ${status}[${field}]    ${None}    ${field} must be null
+    END
 
 Check if the status keeps its fields when syncthing runs
     ${status} =    Get sync status
-    Status should have the six fields    ${status}
+    Status should have all its fields    ${status}
     Should Be True    ${status}[running]
     Should Not Be Empty    ${status}[device_id]
     Should Not Be Empty    ${status}[version]
+
+Check if the status gives the sync health
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Sync health is complete
 
 Check if a host name used by another application is refused
     [Teardown]    Run task    module/${traefik}/delete-route    {"instance":"syncthing-robot-route"}

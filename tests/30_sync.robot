@@ -45,6 +45,53 @@ Client is connected
     ${connections} =    Instance API    GET    /rest/system/connections
     Should Be True    ${connections}[connections][${client_id}][connected]
 
+Client device is seen
+    ${status} =    Get sync status
+    Should Be Equal    ${status}[devices_never_connected]    ${0}
+    Should Not Be Empty    ${status}[last_device_seen]
+
+Status output should be anonymous
+    ${out} =    Run task    module/${module_id}/get-sync-status    {}    decode_json=${FALSE}
+    Should Not Contain    ${out}    robot
+    Should Not Contain    ${out}    /var/
+    Should Not Contain    ${out}    ${client_id}
+
+Folder has one local file
+    [Arguments]    ${folder}
+    ${status} =    Instance API    GET    /rest/db/status?folder=${folder}
+    Should Be Equal As Integers    ${status}[localFiles]    1
+
+One folder is in error
+    ${status} =    Get sync status
+    Should Be Equal As Integers    ${status}[folder_states][error]    1
+    ${total} =    Evaluate    sum($status['folder_states'].values())
+    Should Be Equal    ${total}    ${status}[folders]
+
+One folder is pending
+    ${status} =    Get sync status
+    Should Be Equal    ${status}[pending_folders]    ${1}
+
+Remove the lost folder
+    # Fails when the test stopped before adding the folder
+    Run Keyword And Ignore Error    Instance API    DELETE    /rest/config/folders/robot-lost
+    Execute Command    runagent -m ${module_id} podman exec syncthing-app rm -rf /var/syncthing/data/robot-lost
+    ${folders} =    Instance API    GET    /rest/config/folders
+    ${ids} =    Evaluate    [f['id'] for f in $folders]
+    Should Not Contain    ${ids}    robot-lost
+
+Offer is gone
+    # The quotes keep the node shell from cutting the query at the ampersand
+    Run Keyword And Ignore Error    Instance API    DELETE
+    ...    "/rest/cluster/pending/folders?folder=robot-offered&device=${client_id}"
+    ${pending} =    Instance API    GET    /rest/cluster/pending/folders
+    Should Not Contain    ${pending}    robot-offered
+
+Remove the offered folder
+    # The client first, or it offers the folder again
+    Run Keyword And Ignore Error    Client API    DELETE    /rest/config/folders/robot-offered
+    Execute Command    rm -rf /root/syncthing-robot-client/robot-offered
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Offer is gone
+
 *** Test Cases ***
 Start the client
     ${image} =    Execute Command    runagent -m ${module_id} printenv SYNCTHING_IMAGE
@@ -87,3 +134,24 @@ Check if the status counts the client
     Should Be Equal As Integers    ${status}[folders]    2
     Should Be Equal As Integers    ${status}[devices]    1
     Should Be Equal As Integers    ${status}[connected_devices]    1
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Client device is seen
+
+Check if a folder with a missing path is in error
+    [Teardown]    Remove the lost folder
+    Write instance file    /var/syncthing/data/robot-lost/lost.txt    lost
+    # A periodic scan finds the missing path: a scan request on it can answer with an HTTP error
+    Instance API    PUT    /rest/config/folders/robot-lost
+    ...    {"id":"robot-lost","label":"robot-lost","path":"/var/syncthing/data/robot-lost","rescanIntervalS":5,"fsWatcherEnabled":false}
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Folder has one local file    robot-lost
+    ${rc} =    Execute Command    runagent -m ${module_id} podman exec syncthing-app rm -rf /var/syncthing/data/robot-lost
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    One folder is in error
+    Status output should be anonymous
+
+Check if a folder offered by the client is pending
+    [Teardown]    Remove the offered folder
+    Client API    PUT    /rest/config/folders/robot-offered
+    ...    {"id":"robot-offered","label":"robot-offered","path":"/var/syncthing/data/robot-offered","devices":[{"deviceID":"${instance_id}"}]}
+    Wait Until Keyword Succeeds    120 seconds    5 seconds    One folder is pending
+    Status output should be anonymous
