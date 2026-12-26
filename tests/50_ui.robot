@@ -7,6 +7,9 @@ ${CLUSTER_USER}      admin
 ${CLUSTER_PASSWORD}  Nethesis,1234
 ${SCREENSHOTS}       ${OUTPUT DIR}/browser/screenshot
 ${HOST_FIELD}        input[placeholder="sync.example.org"]
+${UNLOCK_BUTTON}     .host-row >> button:has-text("Change host name")
+# The title of the warning, with or without a device count
+${HOST_WARNING}      text=/knows? this server/
 
 *** Keywords ***
 Login to cluster-admin
@@ -35,6 +38,29 @@ Open the configured Settings page
     Open the module page    settings    Settings
     # The host field fills when the configuration has loaded
     Get Property    iframe >>> ${HOST_FIELD}    value    ==    ${TEST_HOST}
+
+Unlock the host name
+    Click    iframe >>> ${UNLOCK_BUTTON}
+    Wait For Elements State    iframe >>> ${HOST_FIELD}    enabled
+
+Host name should be locked
+    Wait For Elements State    iframe >>> ${HOST_FIELD}    disabled
+    Wait For Elements State    iframe >>> ${UNLOCK_BUTTON}    visible
+    Get Element Count    iframe >>> ${HOST_WARNING}    ==    0
+
+Host field should have the focus
+    # Wait For Elements State refuses "focused" on an iframe selector
+    Wait For Condition    Element States    iframe >>> ${HOST_FIELD}    contains    focused    timeout=10s
+
+Button should be under the field
+    ${field} =    Get BoundingBox    iframe >>> ${HOST_FIELD}
+    ${button} =    Get BoundingBox    iframe >>> ${UNLOCK_BUTTON}
+    Should Be True    ${button}[y] >= ${field}[y] + ${field}[height]    field: ${field}, button: ${button}
+
+Put the device back
+    [Arguments]    ${device}
+    Instance API    PUT    /rest/config/devices/${device}
+    ...    {"deviceID":"${device}","name":"client","addresses":["dynamic"]}
 
 Scroll the module page to
     [Arguments]    ${position}
@@ -126,6 +152,7 @@ Check the notices of the Settings page
     Wait For Elements State    iframe >>> ${address}    detached
     Click    iframe >>> .settings-section >> nth=2 >> .bx--toggle__switch >> nth=0
     Wait For Elements State    iframe >>> ${address}    visible
+    Unlock the host name
     Fill Text    iframe >>> ${HOST_FIELD}    ${EMPTY}
     Wait For Elements State    iframe >>> text=/Address to use:/    detached
 
@@ -136,6 +163,7 @@ Check a bad host name in the Settings page
     Open cluster-admin in a browser
     Set Viewport Size    375    812
     Open the configured Settings page
+    Unlock the host name
     # Refused by the input schema of configure-module: no step runs, nothing is saved
     Fill Text    iframe >>> ${HOST_FIELD}    cloud
     Scroll the module page to    end
@@ -147,8 +175,62 @@ Check a bad host name in the Settings page
     Element should end above the Save bar    ${HOST_FIELD}
     ${focused} =    Evaluate JavaScript    iframe >>> ${HOST_FIELD}    (e) => e.ownerDocument.activeElement === e
     Should Be True    ${focused}    the host field has no focus
+    # A refused save keeps the field unlocked
+    Wait For Elements State    iframe >>> ${HOST_FIELD}    enabled
+    Wait For Elements State    iframe >>> text="1 device knows this server"    visible
     ${after} =    Get configuration
     Should Be Equal    ${after}    ${before}
+
+Check the lock of the host name
+    [Tags]    ui
+    [Teardown]    Close Browser
+    # The client of 30_sync is still known, though it is gone
+    ${status} =    Get sync status
+    Should Be Equal As Integers    ${status}[devices]    1
+    ${before} =    Get configuration
+    Open cluster-admin in a browser
+    Open the configured Settings page
+    Host name should be locked
+    ${field} =    Get BoundingBox    iframe >>> ${HOST_FIELD}
+    ${button} =    Get BoundingBox    iframe >>> ${UNLOCK_BUTTON}
+    Should Be True    ${button}[x] >= ${field}[x] + ${field}[width]    field: ${field}, button: ${button}
+    Should Be True    abs(${button}[y] + ${button}[height] - ${field}[y] - ${field}[height]) <= 1
+    ...    field: ${field}, button: ${button}
+    Unlock the host name
+    Host field should have the focus
+    Wait For Elements State    iframe >>> ${UNLOCK_BUTTON}    detached
+    Wait For Elements State    iframe >>> text="1 device knows this server"    visible
+    Wait For Elements State    iframe >>> text="If it uses the old address, it needs the new one."    visible
+    Take Screenshot    filename=${SCREENSHOTS}/7._Settings_host_unlocked.png
+    # Not saved: a reload locks the field again
+    Fill Text    iframe >>> ${HOST_FIELD}    other.ns8-ci.test
+    Reload
+    # The button shows only once the configuration is loaded
+    Wait For Elements State    iframe >>> ${UNLOCK_BUTTON}    visible    timeout=30s
+    Get Property    iframe >>> ${HOST_FIELD}    value    ==    ${TEST_HOST}
+    Host name should be locked
+    ${after} =    Get configuration
+    Should Be Equal    ${after}    ${before}
+    # Phone: the button is under the field
+    Set Viewport Size    375    812
+    Wait Until Keyword Succeeds    10 seconds    1 second    Host name should be locked
+    Wait Until Keyword Succeeds    10 seconds    1 second    Button should be under the field
+    Press Keys    iframe >>> ${UNLOCK_BUTTON}    Enter
+    Host field should have the focus
+
+Check the lock of the host name when syncthing is stopped
+    [Tags]    ui
+    [Teardown]    Run Keywords    Start syncthing again    AND    Close Browser
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user stop syncthing.service
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    Open cluster-admin in a browser
+    Open the configured Settings page
+    Host name should be locked
+    Unlock the host name
+    Wait For Elements State    iframe >>> text="Devices may know this server"    visible
+    Wait For Elements State    iframe >>> text="Those that use the old address need the new one."    visible
+    Get Element Count    iframe >>> text=/\\d+ devices? knows? this server/    ==    0
 
 Check the Status page when syncthing is stopped
     [Tags]    ui
@@ -163,3 +245,18 @@ Check the Status page when syncthing is stopped
     Get Element Count    iframe >>> text="Syncthing does not answer"    ==    1
     Get Element Count    iframe >>> text="All services are running"    ==    0
     Take Screenshot    filename=${SCREENSHOTS}/5._Status_stopped.png
+
+Check the host name without a known device
+    # Keep this case last: the folder share of the device is lost with it
+    [Tags]    ui
+    [Teardown]    Run Keywords    Put the device back    ${known}[0]    AND    Close Browser
+    ${status} =    Get sync status
+    ${devices} =    Instance API    GET    /rest/config/devices
+    ${known} =    Evaluate    [d['deviceID'] for d in $devices if d['deviceID'] != $status['device_id']]
+    Length Should Be    ${known}    1
+    Instance API    DELETE    /rest/config/devices/${known}[0]
+    Open cluster-admin in a browser
+    Open the configured Settings page
+    Wait For Elements State    iframe >>> ${HOST_FIELD}    enabled
+    Wait For Elements State    iframe >>> ${UNLOCK_BUTTON}    detached
+    Get Element Count    iframe >>> ${HOST_WARNING}    ==    0

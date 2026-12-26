@@ -51,14 +51,32 @@
                 :description="$t('settings.no_route_description')"
                 :showCloseButton="false"
               />
-              <NsTextInput
-                :label="$t('settings.syncthing_fqdn')"
-                placeholder="sync.example.org"
-                v-model.trim="host"
-                class="mg-bottom"
-                :invalid-message="$t(error.host)"
-                :disabled="stillLoading"
-                ref="host"
+              <div class="host-row mg-bottom">
+                <NsTextInput
+                  :label="$t('settings.syncthing_fqdn')"
+                  placeholder="sync.example.org"
+                  v-model.trim="host"
+                  class="host-field"
+                  :invalid-message="$t(error.host)"
+                  :disabled="stillLoading || hostLockState === 'locked'"
+                  ref="host"
+                />
+                <NsButton
+                  v-if="isConfigLoaded && hostLockState === 'locked'"
+                  type="button"
+                  kind="tertiary"
+                  size="field"
+                  :disabled="stillLoading"
+                  @click="unlockHost"
+                  >{{ $t("settings.change_host_name") }}</NsButton
+                >
+              </div>
+              <NsInlineNotification
+                v-if="hostLockState === 'unlocked'"
+                kind="warning"
+                :title="hostWarningTitle"
+                :description="hostWarningDescription"
+                :showCloseButton="false"
               />
               <NsToggle
                 value="letsEncrypt"
@@ -391,6 +409,7 @@ import {
 } from "@nethserver/ns8-ui-lib";
 import ModuleTask from "@/mixins/moduleTask";
 import { loginChanged, sortErrors } from "@/lib/settingsForm";
+import { hostState, knownDevices } from "@/lib/hostLock";
 
 export default {
   name: "Settings",
@@ -420,6 +439,11 @@ export default {
       urlCheckInterval: null,
       host: "",
       configuredHost: "",
+      // the get-sync-status answer, null while unknown
+      syncStatus: null,
+      // to drop the answer of an older call
+      syncStatusCall: 0,
+      isHostUnlocked: false,
       isLetsEncryptEnabled: false,
       isLetsEncryptCurrentlyEnabled: false,
       isRouteConfigured: true,
@@ -467,6 +491,28 @@ export default {
     ...mapState(["instanceName", "core", "appName"]),
     stillLoading() {
       return this.loading.getConfiguration || this.loading.configureModule;
+    },
+    hostLockState() {
+      return hostState(
+        this.configuredHost,
+        this.syncStatus,
+        this.isHostUnlocked
+      );
+    },
+    knownDeviceCount() {
+      return knownDevices(this.syncStatus);
+    },
+    hostWarningTitle() {
+      const count = this.knownDeviceCount;
+      if (count === null) {
+        return this.$t("settings.devices_may_know_server_title");
+      }
+      return this.$tc("settings.devices_know_server_title", count, { count });
+    },
+    hostWarningDescription() {
+      // an unknown count takes the plural
+      const count = this.knownDeviceCount === null ? 2 : this.knownDeviceCount;
+      return this.$tc("settings.devices_know_server_description", count);
     },
     isSaveDisabled() {
       return (
@@ -704,9 +750,31 @@ export default {
       this.saved = config;
       this.isConfigLoaded = true;
       this.loading.getConfiguration = false;
-      if (!config.host) {
+      if (config.host) {
+        this.getSyncStatus();
+      } else {
         this.focusField("host");
       }
+    },
+    // No error banner: a failed call leaves the host locked, which is the safe answer
+    getSyncStatus() {
+      const call = ++this.syncStatusCall;
+      const ignore = () => {};
+      this.runModuleTask({
+        action: "get-sync-status",
+        completed: (output) => {
+          if (call === this.syncStatusCall) {
+            this.syncStatus = output;
+          }
+        },
+        aborted: ignore,
+        failed: ignore,
+      });
+    },
+    unlockHost() {
+      this.isHostUnlocked = true;
+      // the button leaves the page and would take the focus with it
+      this.focusField("host");
     },
     async listDomainGroups() {
       this.domainGroups = [];
@@ -815,6 +883,10 @@ export default {
       if (other) {
         this.error.configureModule = this.$t("error.validation_error");
       }
+      // a disabled field cannot take the focus or be corrected
+      if (this.error.host) {
+        this.isHostUnlocked = true;
+      }
       if (first) {
         this.focusField(first);
       }
@@ -866,6 +938,10 @@ export default {
       if (isLoginChanged) {
         this.isLoginSaved = true;
       }
+      // the lock comes back with the new host
+      this.isHostUnlocked = false;
+      this.syncStatus = null;
+      this.syncStatusCall++;
       this.getConfiguration();
     },
   },
@@ -888,6 +964,23 @@ export default {
 
 .maxwidth {
   max-width: 38rem;
+}
+
+// The button goes under the field when the row is too narrow
+.host-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $spacing-05;
+}
+
+.host-field {
+  flex: 1 1 14rem;
+}
+
+// The row has the margin: the one of the library would push the button below the field
+.host-row .host-field.cv-text-input {
+  margin-bottom: 0;
 }
 
 .page-subtitle {
