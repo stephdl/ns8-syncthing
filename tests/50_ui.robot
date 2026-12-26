@@ -38,6 +38,8 @@ Check the pages of the module and take screenshots
     Wait For Elements State    iframe >>> h4 >> text="Synchronization"    visible    timeout=20s
     Wait For Elements State    iframe >>> h4 >> text="Connect a device"    visible    timeout=20s
     Get Element Count    iframe >>> text="Syncthing device"    ==    0
+    # A warning may show a button with the same text: look in the files card only
+    Wait For Elements State    iframe >>> .info-card:has-text("Synchronized files") >> button:has-text("Go to settings")    visible    timeout=20s
     Take Screenshot    filename=${SCREENSHOTS}/1._Status.png
     Open the module page    settings    Settings
     Take Screenshot    filename=${SCREENSHOTS}/2._Settings.png
