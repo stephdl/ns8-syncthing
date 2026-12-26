@@ -381,6 +381,7 @@ import {
   IconService,
   PageTitleService,
 } from "@nethserver/ns8-ui-lib";
+import ModuleTask from "@/mixins/moduleTask";
 
 export default {
   name: "Settings",
@@ -390,6 +391,7 @@ export default {
     UtilService,
     QueryParamService,
     PageTitleService,
+    ModuleTask,
   ],
   pageTitle() {
     return this.$t("settings.title") + " - " + this.appName;
@@ -535,84 +537,38 @@ export default {
     onAdminPasswordValidation(validation) {
       this.adminPasswordValidation = validation;
     },
-    async getStatus() {
+    getStatus() {
       this.loading.getStatus = true;
       this.error.getStatus = "";
-      const taskAction = "get-status";
-      const eventId = this.getUuid();
-      this.core.$root.$once(
-        `${taskAction}-aborted-${eventId}`,
-        this.getStatusAborted
-      );
-      this.core.$root.$once(
-        `${taskAction}-completed-${eventId}`,
-        this.getStatusCompleted
-      );
-      const res = await to(
-        this.createModuleTaskForApp(this.instanceName, {
-          action: taskAction,
-          extra: {
-            title: this.$t("action." + taskAction),
-            isNotificationHidden: true,
-            eventId,
-          },
-        })
-      );
-      const err = res[0];
-      if (err) {
-        console.error(`error creating task ${taskAction}`, err);
-        this.error.getStatus = this.getErrorMessage(err);
+      const failed = (message) => {
+        this.error.getStatus = message;
         this.loading.getStatus = false;
-        return;
-      }
+      };
+      this.runModuleTask({
+        action: "get-status",
+        completed: (output) => {
+          this.status = output;
+          this.loading.getStatus = false;
+        },
+        aborted: failed,
+        failed,
+      });
     },
-    getStatusAborted(taskResult, taskContext) {
-      console.error(`${taskContext.action} aborted`, taskResult);
-      this.error.getStatus = this.$t("error.generic_error");
-      this.loading.getStatus = false;
-    },
-    getStatusCompleted(taskContext, taskResult) {
-      this.status = taskResult.output;
-      this.loading.getStatus = false;
-    },
-    async getConfiguration() {
+    getConfiguration() {
       this.loading.getConfiguration = true;
       this.error.getConfiguration = "";
-      const taskAction = "get-configuration";
-      const eventId = this.getUuid();
-      this.core.$root.$once(
-        `${taskAction}-aborted-${eventId}`,
-        this.getConfigurationAborted
-      );
-      this.core.$root.$once(
-        `${taskAction}-completed-${eventId}`,
-        this.getConfigurationCompleted
-      );
-      const res = await to(
-        this.createModuleTaskForApp(this.instanceName, {
-          action: taskAction,
-          extra: {
-            title: this.$t("action." + taskAction),
-            isNotificationHidden: true,
-            eventId,
-          },
-        })
-      );
-      const err = res[0];
-      if (err) {
-        console.error(`error creating task ${taskAction}`, err);
-        this.error.getConfiguration = this.getErrorMessage(err);
+      const failed = (message) => {
+        this.error.getConfiguration = message;
         this.loading.getConfiguration = false;
-        return;
-      }
+      };
+      this.runModuleTask({
+        action: "get-configuration",
+        completed: this.getConfigurationCompleted,
+        aborted: failed,
+        failed,
+      });
     },
-    getConfigurationAborted(taskResult, taskContext) {
-      console.error(`${taskContext.action} aborted`, taskResult);
-      this.error.getConfiguration = this.$t("error.generic_error");
-      this.loading.getConfiguration = false;
-    },
-    getConfigurationCompleted(taskContext, taskResult) {
-      const config = taskResult.output;
+    getConfigurationCompleted(config) {
       this.host = config.host;
       this.configuredHost = config.host;
       this.isLetsEncryptEnabled = config.lets_encrypt;
@@ -760,26 +716,12 @@ export default {
         }
       }
     },
-    async configureModule() {
+    configureModule() {
       if (!this.validateConfigureModule()) {
         return;
       }
 
       this.loading.configureModule = true;
-      const taskAction = "configure-module";
-      const eventId = this.getUuid();
-      this.core.$root.$once(
-        `${taskAction}-aborted-${eventId}`,
-        this.configureModuleAborted
-      );
-      this.core.$root.$once(
-        `${taskAction}-validation-failed-${eventId}`,
-        this.configureModuleValidationFailed
-      );
-      this.core.$root.$once(
-        `${taskAction}-completed-${eventId}`,
-        this.configureModuleCompleted
-      );
 
       const ldap = this.authMode === "ldap";
       const data = {
@@ -796,31 +738,23 @@ export default {
         data.admin_password = this.adminPassword;
       }
 
-      const res = await to(
-        this.createModuleTaskForApp(this.instanceName, {
-          action: taskAction,
-          data,
-          extra: {
-            title: this.$t("settings.instance_configuration", {
-              instance: this.instanceName,
-            }),
-            description: this.$t("settings.configuring"),
-            eventId,
-          },
-        })
-      );
-      const err = res[0];
-      if (err) {
-        console.error(`error creating task ${taskAction}`, err);
-        this.error.configureModule = this.getErrorMessage(err);
+      const failed = (message) => {
+        this.error.configureModule = message;
         this.loading.configureModule = false;
-        return;
-      }
-    },
-    configureModuleAborted(taskResult, taskContext) {
-      console.error(`${taskContext.action} aborted`, taskResult);
-      this.error.configureModule = this.$t("error.generic_error");
-      this.loading.configureModule = false;
+      };
+      this.runModuleTask({
+        action: "configure-module",
+        data,
+        title: this.$t("settings.instance_configuration", {
+          instance: this.instanceName,
+        }),
+        description: this.$t("settings.configuring"),
+        isNotificationHidden: false,
+        completed: this.configureModuleCompleted,
+        aborted: failed,
+        validationFailed: this.configureModuleValidationFailed,
+        failed,
+      });
     },
     configureModuleCompleted() {
       this.loading.configureModule = false;
