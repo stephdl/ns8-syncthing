@@ -18,6 +18,18 @@ Firewall ports
     ${out} =    Execute Command    firewall-cmd --info-service=${module_id}
     RETURN    ${out}
 
+Start syncthing again
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user start syncthing.service
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
+
+Status should have the six fields
+    [Arguments]    ${status}
+    ${fields} =    Evaluate    sorted($status)
+    ${expected} =    Evaluate    sorted(['running', 'device_id', 'version', 'folders', 'devices', 'connected_devices'])
+    Should Be Equal    ${fields}    ${expected}
+
 *** Test Cases ***
 Create the user domain
     Configure LDAP user domain
@@ -153,3 +165,30 @@ Check if no anonymous volume is left
     # Releases before --image-volume=ignore created one at each start
     ${out} =    Execute Command    runagent -m ${module_id} podman volume ls --quiet
     Should Not Match Regexp    ${out}    (?m)^[0-9a-f]{64}$
+
+Check if the status answers when syncthing is stopped
+    [Teardown]    Start syncthing again
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user stop syncthing.service
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    ${units} =    Run task    module/${module_id}/get-status    null
+    ${states} =    Evaluate    sorted((s['name'], s['active'], s['failed']) for s in $units['services'])
+    ${expected} =    Evaluate    [('syncthing', False, False), ('syncthing-app', False, False)]
+    Should Be Equal    ${states}    ${expected}
+    # Timed on the node, so the SSH round trip is not counted
+    ${out}    ${rc} =    Execute Command
+    ...    start=$(date +%s%3N); out=$(api-cli run module/${module_id}/get-sync-status --data '{}'); rc=$?; echo $(($(date +%s%3N) - start)); echo "$out"; exit $rc
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}    0
+    ${elapsed}    ${json} =    Evaluate    $out.split('\\n', 1)
+    Should Be True    ${elapsed} < 4000    get-sync-status took ${elapsed} ms
+    ${status} =    Evaluate    json.loads($json)    modules=json
+    Should Not Be True    ${status}[running]
+    Status should have the six fields    ${status}
+
+Check if the status keeps its fields when syncthing runs
+    ${status} =    Get sync status
+    Status should have the six fields    ${status}
+    Should Be True    ${status}[running]
+    Should Not Be Empty    ${status}[device_id]
+    Should Not Be Empty    ${status}[version]
