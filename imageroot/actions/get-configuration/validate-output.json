@@ -29,7 +29,7 @@
     "properties": {
         "host": {"type": "string"},
         "lets_encrypt": {"type": "boolean"},
-        "route_configured": {"type": "boolean", "description": "False on a clone until a new host is saved"},
+        "route_configured": {"type": "boolean", "description": "False when the instance has no web route"},
         "auth_mode": {"type": "string", "enum": ["local", "ldap"]},
         "admin_password_set": {"type": "boolean"},
         "user_domain": {"type": "string"},

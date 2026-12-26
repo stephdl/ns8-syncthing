@@ -213,7 +213,7 @@ It also holds the web sessions: everyone logs in again after a restore or a move
 | --- | --- | --- | --- |
 | Restore | Kept | Same host name | Started. Let's Encrypt off: enable it again in Settings. The source keeps running, unless you replace it. |
 | Move (clone with replace) | Kept | Same host name | Started. Let's Encrypt off. The source is removed. |
-| Clone | Same as the source | None | Stopped |
+| Clone | Same as the source | Same host name | Started. Let's Encrypt off. The source keeps running. |
 
 ### Restore
 
@@ -236,16 +236,15 @@ node.
 
 ### Clone
 
-A clone has the device ID of its source. Two running devices with the same ID break the sync
-for both, so the clone stays stopped and has no web route.
+A clone is a copy of its source: same host name, login, device ID and files. It starts at once,
+and the source keeps running. Two devices with one ID can disturb the sync, and the web address
+can open either one. Choose the one to keep and remove the other.
 
-To use the clone:
+The clone is refused when another application uses the host name. Remove the stopped instance it
+leaves.
 
-1. Stop or remove the source instance.
-2. Open the Settings page of the clone, set a new host name and save.
-
-The core starts the clone for a few seconds before the module stops it. Peers may see the
-device twice for that time.
+If the user domain does not exist, the login switches to the local `admin` account, as for a
+restore.
 
 ## Uninstall
 

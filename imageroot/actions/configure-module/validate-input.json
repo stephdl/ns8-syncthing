@@ -85,7 +85,7 @@
         },
         "replace": {
             "type": "boolean",
-            "description": "Set by restore and move: the host name belongs to the source instance"
+            "description": "Set by restore, clone and move: the host name belongs to the source instance"
         }
     },
     "if": {

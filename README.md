@@ -75,16 +75,15 @@ one.
   nested groups.
 - A web session expires after 7 days without use. Each request renews it, so a session in use
   outlives the removal of the user from the group. A restart does not end it.
-- A clone shares the device ID of its source. It stays stopped until the source is stopped and
-  the clone gets a new host name.
-- Restore and move turn Let's Encrypt off. Enable it again in Settings.
-- A restore next to its running source gives two instances with one device ID, which can disturb
-  the sync, and one web address, which can open either one. Keep one and remove the other.
+- Restore, clone and move turn Let's Encrypt off. Enable it again in Settings.
+- A clone, or a restore next to its running source, gives two instances with one device ID, which
+  can disturb the sync, and one web address, which can open either one. Keep one and remove the
+  other.
 
 ## Testing
 
 The Robot Framework tests in [tests/](tests/) cover the install, the update, the local and LDAP
-logins, the sync, the backup and the restore. Clone is not covered in CI.
+logins, the sync, the backup, the restore, the clone and the move.
 
 The [Test module](.github/workflows/test-module.yml) workflow runs them on a QEMU node after
 each image publication.

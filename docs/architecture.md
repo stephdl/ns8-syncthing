@@ -170,15 +170,16 @@ on both.
 
 ```mermaid
 flowchart TD
-    C["clone-module"] --> R{"replace?"}
-    R -- "yes (move)" --> CF["50configure calls configure-module"]
-    R -- "no" --> E["50configure keeps the settings, binds the domain"]
-    E --> F["core 90finalize starts the units"]
-    F --> K["95keep_stopped: disable --now, reset-failed"]
+    C["clone-module"] --> CF["50configure calls configure-module"]
+    CF --> F["core 90finalize enables the units of the source"]
+    F --> R{"replace?"}
+    R -- "yes (move)" --> D["the core removes the source"]
+    R -- "no" --> K["the source keeps running"]
 ```
 
-A clone shares the device ID of its source. A plain clone stays stopped and has no route until
-the admin saves Settings with a new host name.
+`50configure` finds the source by the `MODULE_UUID` in `environment.clone-module`, and skips the
+host name check when the source has the route on this node. A clone and its source are two copies
+of one device: see [Backup and restore](#backup-and-restore) for the effects.
 
 ## Actions
 
@@ -189,7 +190,7 @@ the admin saves Settings with a new host name.
 | `get-configuration` | Returns the settings, the sync ports, the route state and the user domains. |
 | `get-sync-status` | Returns the device ID, the Syncthing version, the folder and device counts. |
 | `restore-module` | Restores the settings, then configures. |
-| `clone-module` | Without replace: keeps the clone stopped. With replace: configures. |
+| `clone-module` | Copies the source, then configures. |
 | `destroy-module` | Closes the sync ports and releases the user domain. |
 
 `events/user-domain-changed` runs the apply script when the instance uses the changed domain

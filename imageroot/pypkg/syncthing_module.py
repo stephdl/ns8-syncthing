@@ -135,7 +135,7 @@ def write_state_exclude(backup_data, path=None):
 
 
 def source_has_host(source_uuid, host):
-    """Tell if the instance a backup comes from has the web route of this host on this node."""
+    """Tell if the instance a backup or a clone comes from has the web route of this host on this node."""
     if not source_uuid or not host:
         return False
     instances = agent.redis_connect(use_replica=True).hgetall("cluster/module_uuid")
