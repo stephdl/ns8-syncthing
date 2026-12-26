@@ -48,6 +48,15 @@ Host name should be locked
     Wait For Elements State    iframe >>> ${UNLOCK_BUTTON}    visible
     Get Element Count    iframe >>> ${HOST_WARNING}    ==    0
 
+Host field should have the focus
+    # Wait For Elements State refuses "focused" on an iframe selector
+    Wait For Condition    Element States    iframe >>> ${HOST_FIELD}    contains    focused    timeout=10s
+
+Button should be under the field
+    ${field} =    Get BoundingBox    iframe >>> ${HOST_FIELD}
+    ${button} =    Get BoundingBox    iframe >>> ${UNLOCK_BUTTON}
+    Should Be True    ${button}[y] >= ${field}[y] + ${field}[height]    field: ${field}, button: ${button}
+
 Put the device back
     [Arguments]    ${device}
     Instance API    PUT    /rest/config/devices/${device}
@@ -188,7 +197,7 @@ Check the lock of the host name
     Should Be True    abs(${button}[y] + ${button}[height] - ${field}[y] - ${field}[height]) <= 1
     ...    field: ${field}, button: ${button}
     Unlock the host name
-    Wait For Elements State    iframe >>> ${HOST_FIELD}    focused
+    Host field should have the focus
     Wait For Elements State    iframe >>> ${UNLOCK_BUTTON}    detached
     Wait For Elements State    iframe >>> text="1 device knows this server"    visible
     Wait For Elements State    iframe >>> text="If it uses the old address, it needs the new one."    visible
@@ -205,11 +214,9 @@ Check the lock of the host name
     # Phone: the button is under the field
     Set Viewport Size    375    812
     Wait Until Keyword Succeeds    10 seconds    1 second    Host name should be locked
-    ${field} =    Get BoundingBox    iframe >>> ${HOST_FIELD}
-    ${button} =    Get BoundingBox    iframe >>> ${UNLOCK_BUTTON}
-    Should Be True    ${button}[y] >= ${field}[y] + ${field}[height]    field: ${field}, button: ${button}
+    Wait Until Keyword Succeeds    10 seconds    1 second    Button should be under the field
     Press Keys    iframe >>> ${UNLOCK_BUTTON}    Enter
-    Wait For Elements State    iframe >>> ${HOST_FIELD}    focused
+    Host field should have the focus
 
 Check the lock of the host name when syncthing is stopped
     [Tags]    ui
