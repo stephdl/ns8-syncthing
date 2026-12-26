@@ -98,7 +98,10 @@ Order and rules:
    the unit, Syncthing changes version only with a module update. A device name that is still
    the container id gets the host name, so other devices see a readable name.
 2. Admin password: applied from `state/secrets/admin_password`, then the file is deleted, even
-   when Syncthing refuses it. `ADMIN_PASSWORD_SET` is set only after success.
+   when Syncthing refuses it. `ADMIN_PASSWORD_SET` is set only after success. In local mode
+   with no known password, the script closes the login: it sets a new random password on `admin`
+   and the `static` mode in one call. It never stores this password, and `ADMIN_PASSWORD_SET`
+   does not change.
 3. Login mode: the group is resolved before any change. If the directory does not answer, or
    `AUTH_MODE=ldap` has no domain or group, the previous login rules stay and the script exits
    1. From `configure-module` that fails the task, after the environment is saved.
@@ -140,7 +143,7 @@ sequenceDiagram
 | File | Content | Backup |
 | --- | --- | --- |
 | `state/secrets/syncthing.env` | `STGUIAPIKEY`, the REST API key | Yes |
-| `state/secrets/admin_password` | Pending admin password, deleted once applied | No |
+| `state/secrets/admin_password` | Pending admin password typed by the admin, never a random one. Deleted once applied. | No |
 
 `create-module` runs `syncthing generate` with a random admin password before the first
 start, so the GUI never runs without a login.
@@ -157,8 +160,14 @@ runs before each backup and rewrites `etc/state-exclude.conf`:
 again each time.
 
 `restore-module/06copyenv` copies the settings. `50configure` calls `configure-module` with
-`lets_encrypt` off. A missing user domain switches the login to the local account, with a
-random password when none was ever set.
+`lets_encrypt` off. A missing user domain switches the login to the local account.
+
+When the login ends up local and `ADMIN_PASSWORD_SET` is not `True`, `50configure` also sends
+`allow_missing_admin_password`. `configure-module` then accepts the local login without a
+password, and `syncthing-apply-config` closes it. `get-configuration` returns
+`admin_password_set: false`, so Settings asks for a password. Settings never sends this field: a
+save without a password is still refused. `sm.copied_login` holds this rule for a restore, a clone
+and a move.
 
 `50configure` skips the host name check when the source, found by its `MODULE_UUID`, has the
 route on this node. A host name used by another application is still refused. Both copies then
@@ -180,6 +189,9 @@ flowchart TD
 `50configure` finds the source by the `MODULE_UUID` in `environment.clone-module`, and skips the
 host name check when the source has the route on this node. A clone and its source are two copies
 of one device: see [Backup and restore](#backup-and-restore) for the effects.
+
+The login follows the same rule as a restore. A clone and a move also copy a pending
+`state/secrets/admin_password`: it is applied, and `ADMIN_PASSWORD_SET` becomes `True`.
 
 ## Actions
 

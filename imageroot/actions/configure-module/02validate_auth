@@ -29,7 +29,11 @@ if password and not sm.password_is_strong(password):
 
 if data["auth_mode"] == "local":
     # A password still pending in secrets/ is applied at the next Syncthing start
-    if not password and os.getenv("ADMIN_PASSWORD_SET") != "True" and not os.path.exists(sm.ADMIN_PASSWORD_FILE):
+    # A copy without a known password stays closed until the admin sets one in Settings
+    if (not password
+            and not data.get("allow_missing_admin_password")
+            and os.getenv("ADMIN_PASSWORD_SET") != "True"
+            and not os.path.exists(sm.ADMIN_PASSWORD_FILE)):
         fail("admin_password", "", "admin_password_required")
 else:
     if data["user_domain"] not in Ldapproxy().get_domains_list():

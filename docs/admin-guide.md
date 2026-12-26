@@ -221,8 +221,13 @@ With the files in the backup, the folders come back full. Without them, the fold
 empty and fill again from the other devices. Files that only existed on this node are lost.
 
 If the user domain of the instance does not exist on the target cluster, the login switches to
-the local `admin` account. If no admin password was ever set, a random one is set: choose a new
-one in Settings.
+the local `admin` account. A known admin password is kept. If none was ever set, nobody can log
+in: choose a password in Settings.
+
+An instance restored, moved or cloned by version 0.0.5 or older says that its password is set,
+even when nobody knows it. The module cannot tell it from a known password. Turn on **Change the
+admin password** in Settings and save a new one. A backup made by such a version has the same
+limit, since a restore installs that version.
 
 You can restore next to the running source, without replacing it. The copy has the same host
 name, login and device ID. Two devices with one ID can disturb the sync, and the web address can
@@ -244,7 +249,16 @@ The clone is refused when another application uses the host name. Remove the sto
 leaves.
 
 If the user domain does not exist, the login switches to the local `admin` account, as for a
-restore.
+[restore](#restore). If no admin password was ever set, nobody can log in to the clone: choose a
+password in its Settings.
+
+### Move
+
+A move keeps the host name, the login, the device ID and the files, then removes the source.
+
+If the user domain does not exist, the login switches to the local `admin` account, as for a
+[restore](#restore). If no admin password was ever set, nobody can log in: choose a password in
+Settings.
 
 ## Uninstall
 

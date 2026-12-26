@@ -108,8 +108,14 @@ def apply_auth(admin_password_set):
         log(f"LDAP login enabled for group {group} of {user_domain}")
         return True
     if not admin_password_set:
-        # The random password from create-module still protects the GUI
+        # A domain user may have set the current password inside Syncthing: a random one closes the GUI
+        sm.request("PATCH", "/rest/config/gui", {
+            "user": sm.ADMIN_USER,
+            "password": sm.random_password(),
+            "authMode": "static",
+        })
         log("No local admin password set yet, the GUI stays closed", agent.SD_WARNING)
+        return True
     if gui.get("authMode") != "static":
         if not gui.get("user") or not gui.get("password"):
             log("No local admin account in Syncthing, LDAP login kept", agent.SD_ERR)

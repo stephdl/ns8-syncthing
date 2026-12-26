@@ -147,6 +147,27 @@ def source_has_host(source_uuid, host):
     )
 
 
+def copied_login(env, domains):
+    """Return the login fields of configure-module for a restore, a clone or a move.
+
+    env has the settings of the source instance, domains are the user domains of this cluster."""
+    auth_mode = env.get("AUTH_MODE") or "local"
+    user_domain = env.get("USER_DOMAIN", "")
+    allowed_group = env.get("ALLOWED_GROUP", "")
+    if auth_mode == "ldap" and user_domain not in domains:
+        print(agent.SD_WARNING + f"User domain {user_domain} not found, login switched to the local admin account", file=sys.stderr)
+        auth_mode, user_domain, allowed_group = "local", "", ""
+    password_missing = auth_mode == "local" and env.get("ADMIN_PASSWORD_SET") != "True"
+    if password_missing:
+        print(agent.SD_WARNING + "Set a new admin password in Settings", file=sys.stderr)
+    return {
+        "auth_mode": auth_mode,
+        "user_domain": user_domain,
+        "allowed_group": allowed_group,
+        "allow_missing_admin_password": password_missing,
+    }
+
+
 def ldap_settings(domain_conf, group):
     """Build the Syncthing LDAP section for a NS8 user domain, restricted to one group.
 
