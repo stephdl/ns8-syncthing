@@ -119,6 +119,7 @@ export default {
     },
     restartModuleCompleted() {
       this.loading.restartModule = false;
+      this.$emit("restarted");
       this.$emit("hide");
     },
     onModalHidden() {

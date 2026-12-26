@@ -92,7 +92,9 @@
                 : $t('status.syncthing_not_running')
             "
             :icon="DataShare32"
-            :loading="loading.getSyncStatus || loading.getConfiguration"
+            :loading="
+              loading.getSyncStatus || loading.getConfiguration || isRestarting
+            "
             :isErrorShown="error.getSyncStatus"
             :errorTitle="$t('action.get-sync-status')"
             :errorDescription="error.getSyncStatus"
@@ -152,7 +154,7 @@
                   <NsButton
                     kind="ghost"
                     :icon="Restart20"
-                    :disabled="loading.getStatus || !status.node"
+                    :disabled="isRestartDisabled"
                     @click="isShownRestartModuleModal = true"
                   >
                     {{ $t("status.restart_application") }}
@@ -232,43 +234,10 @@
     <!-- services -->
     <cv-row>
       <cv-column class="page-subtitle">
-        <h4>{{ $t("status.failed_services") }}</h4>
+        <h4>{{ $tc("status.services", 2) }}</h4>
       </cv-column>
     </cv-row>
-    <cv-row v-if="!loading.getStatus">
-      <cv-column v-if="!status.services.length">
-        <cv-tile light>
-          <NsEmptyState :title="$t('status.no_services')"> </NsEmptyState>
-        </cv-tile>
-      </cv-column>
-      <cv-column v-else-if="!failedServices.length">
-        <cv-tile light>
-          <NsEmptyState :title="$t('status.all_services_running')">
-            <template #pictogram>
-              <CircleCheckPictogram />
-            </template>
-          </NsEmptyState>
-        </cv-tile>
-      </cv-column>
-      <cv-column v-else>
-        <div
-          class="card-grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4"
-        >
-          <NsSystemdServiceCard
-            v-for="service in failedServices"
-            :key="service.name"
-            light
-            class="min-height-card"
-            :serviceName="service.name"
-            :active="service.active"
-            :failed="service.failed"
-            :enabled="service.enabled"
-            :icon="Cube32"
-          />
-        </div>
-      </cv-column>
-    </cv-row>
-    <cv-row v-else>
+    <cv-row v-if="servicesSection.state === 'loading'">
       <cv-column :md="4" :max="4">
         <cv-tile light>
           <cv-skeleton-text
@@ -278,6 +247,49 @@
         </cv-tile>
       </cv-column>
     </cv-row>
+    <template v-else>
+      <cv-row v-if="servicesSection.state === 'not_answering'">
+        <cv-column>
+          <NsInlineNotification
+            kind="warning"
+            :title="$t('status.warning_not_answering_title')"
+            :description="$t('status.warning_not_answering_description')"
+            :showCloseButton="false"
+          />
+        </cv-column>
+      </cv-row>
+      <cv-row v-if="servicesSection.services.length">
+        <cv-column>
+          <div
+            class="card-grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 3xl:grid-cols-4"
+          >
+            <NsSystemdServiceCard
+              v-for="service in servicesSection.services"
+              :key="service.name"
+              light
+              class="min-height-card service-state"
+              :serviceName="service.name"
+              :active="service.active"
+              :failed="service.failed"
+              :inactiveLabel="$t('status.service_inactive')"
+              :failedLabel="$t('status.service_failed')"
+              :icon="Cube32"
+            />
+          </div>
+        </cv-column>
+      </cv-row>
+      <cv-row v-else-if="servicesSection.state !== 'not_answering'">
+        <cv-column>
+          <cv-tile light>
+            <NsEmptyState :title="servicesTitle">
+              <template v-if="servicesSection.state === 'running'" #pictogram>
+                <CircleCheckPictogram />
+              </template>
+            </NsEmptyState>
+          </cv-tile>
+        </cv-column>
+      </cv-row>
+    </template>
     <!-- images -->
     <cv-row>
       <cv-column class="page-subtitle">
@@ -420,6 +432,7 @@
       :visible="isShownRestartModuleModal"
       :node="status.node"
       @hide="isShownRestartModuleModal = false"
+      @restarted="refreshAfterRestart"
     />
   </cv-grid>
 </template>
@@ -434,6 +447,8 @@ import {
   UtilService,
   PageTitleService,
 } from "@nethserver/ns8-ui-lib";
+import ModuleTask from "@/mixins/moduleTask";
+import { servicesState } from "@/lib/services";
 import RestartModuleModal from "@/components/RestartModuleModal.vue";
 import Restart20 from "@carbon/icons-vue/es/restart/20";
 import DataShare32 from "@carbon/icons-vue/es/data-share/32";
@@ -447,6 +462,7 @@ export default {
     IconService,
     UtilService,
     PageTitleService,
+    ModuleTask,
   ],
   pageTitle() {
     return this.$t("status.title") + " - " + this.appName;
@@ -480,6 +496,9 @@ export default {
       Restart20,
       DataShare32,
       isShownRestartModuleModal: false,
+      isRestarting: false,
+      restartReads: 0,
+      restartTimer: null,
       imagesTablePage: [],
       imagesTableColumns: ["name", "size", "created"],
       volumesTablePage: [],
@@ -526,11 +545,36 @@ export default {
     i18nVolumesTableColumns() {
       return this.i18nColumns(this.volumesTableColumns);
     },
-    failedServices() {
-      if (!this.status || !this.status.services) {
-        return [];
-      }
-      return this.status.services.filter((service) => service.failed);
+    servicesSection() {
+      return servicesState({
+        loading: {
+          ...this.loading,
+          getSyncStatus: this.loading.getSyncStatus || this.isRestarting,
+        },
+        error: this.error,
+        host: this.host,
+        running: this.syncStatus.running,
+        services: this.status.services || [],
+      });
+    },
+    servicesTitle() {
+      const titles = {
+        not_configured: "status.not_configured",
+        unknown: "status.services_unknown",
+        no_services: "status.no_services",
+        running: "status.all_services_running",
+      };
+      const key = titles[this.servicesSection.state];
+      return key ? this.$t(key) : "";
+    },
+    isRestartDisabled() {
+      const isNotConfigured = !this.error.getConfiguration && !this.host;
+      return (
+        this.loading.getStatus ||
+        this.loading.getConfiguration ||
+        !this.status.node ||
+        isNotConfigured
+      );
     },
   },
   beforeRouteEnter(to, from, next) {
@@ -552,6 +596,11 @@ export default {
   beforeUnmount() {
     clearTimeout(this.redirectTimeout);
   },
+  beforeDestroy() {
+    // also stops an answer still on its way from starting a new timer
+    this.isRestarting = false;
+    clearTimeout(this.restartTimer);
+  },
   created() {
     this.getConfiguration();
     this.getSyncStatus();
@@ -562,142 +611,87 @@ export default {
     goToWebapp() {
       window.open(`https://${this.host}`, "_blank");
     },
-    async getConfiguration() {
+    getConfiguration() {
       this.loading.getConfiguration = true;
       this.error.getConfiguration = "";
-      const taskAction = "get-configuration";
-      const eventId = this.getUuid();
-
-      // register to task error
-      this.core.$root.$once(
-        `${taskAction}-aborted-${eventId}`,
-        this.getConfigurationAborted
-      );
-
-      // register to task completion
-      this.core.$root.$once(
-        `${taskAction}-completed-${eventId}`,
-        this.getConfigurationCompleted
-      );
-
-      const res = await to(
-        this.createModuleTaskForApp(this.instanceName, {
-          action: taskAction,
-          extra: {
-            title: this.$t("action." + taskAction),
-            isNotificationHidden: true,
-            eventId,
-          },
-        })
-      );
-      const err = res[0];
-
-      if (err) {
-        console.error(`error creating task ${taskAction}`, err);
-        this.error.getConfiguration = this.getErrorMessage(err);
+      const failed = (message) => {
+        this.error.getConfiguration = message;
         this.loading.getConfiguration = false;
-        return;
-      }
+      };
+      this.runModuleTask({
+        action: "get-configuration",
+        completed: this.getConfigurationCompleted,
+        aborted: failed,
+        failed,
+      });
     },
-    getConfigurationAborted(taskResult, taskContext) {
-      console.error(`${taskContext.action} aborted`, taskResult);
-      this.error.getConfiguration = this.$t("error.generic_error");
-      this.loading.getConfiguration = false;
-    },
-    getConfigurationCompleted(taskContext, taskResult) {
-      const config = taskResult.output;
+    getConfigurationCompleted(config) {
       this.host = config.host;
       this.syncPorts = { tcp: config.sync_tcp_port, udp: config.sync_udp_port };
       this.loading.getConfiguration = false;
     },
-    async getSyncStatus() {
+    getSyncStatus() {
       this.loading.getSyncStatus = true;
       this.error.getSyncStatus = "";
-      const taskAction = "get-sync-status";
-      const eventId = this.getUuid();
-      this.core.$root.$once(
-        `${taskAction}-aborted-${eventId}`,
-        this.getSyncStatusAborted
-      );
-      this.core.$root.$once(
-        `${taskAction}-completed-${eventId}`,
-        this.getSyncStatusCompleted
-      );
-      const res = await to(
-        this.createModuleTaskForApp(this.instanceName, {
-          action: taskAction,
-          extra: {
-            title: this.$t("action." + taskAction),
-            isNotificationHidden: true,
-            eventId,
-          },
-        })
-      );
-      const err = res[0];
-      if (err) {
-        console.error(`error creating task ${taskAction}`, err);
-        this.error.getSyncStatus = this.getErrorMessage(err);
-        this.loading.getSyncStatus = false;
+      const failed = (message) => {
+        this.error.getSyncStatus = message;
+        this.getSyncStatusEnded();
+      };
+      this.runModuleTask({
+        action: "get-sync-status",
+        completed: (output) => {
+          this.syncStatus = output;
+          this.getSyncStatusEnded();
+        },
+        aborted: failed,
+        failed,
+      });
+    },
+    getSyncStatusEnded() {
+      this.loading.getSyncStatus = false;
+      if (!this.isRestarting) {
         return;
       }
+      const isAnswering = !this.error.getSyncStatus && this.syncStatus.running;
+      if (!isAnswering && this.restartReads < 5) {
+        this.scheduleRestartRead();
+        return;
+      }
+      this.isRestarting = false;
+      this.getStatus();
     },
-    getSyncStatusAborted(taskResult, taskContext) {
-      console.error(`${taskContext.action} aborted`, taskResult);
-      this.error.getSyncStatus = this.$t("error.generic_error");
-      this.loading.getSyncStatus = false;
+    refreshAfterRestart() {
+      this.isRestarting = true;
+      this.restartReads = 0;
+      this.scheduleRestartRead();
     },
-    getSyncStatusCompleted(taskContext, taskResult) {
-      this.syncStatus = taskResult.output;
-      this.loading.getSyncStatus = false;
+    scheduleRestartRead() {
+      // systemd reports the user session ready before Syncthing has started
+      clearTimeout(this.restartTimer);
+      this.restartTimer = setTimeout(() => {
+        this.restartReads++;
+        this.getSyncStatus();
+      }, 3000);
     },
     i18nColumns(cols) {
       return cols.map((col) => this.$t(`status.${col}`));
     },
-    async getStatus() {
+    getStatus() {
       this.loading.getStatus = true;
       this.error.getStatus = "";
-      const taskAction = "get-status";
-      const eventId = this.getUuid();
-
-      // register to task error
-      this.core.$root.$once(
-        `${taskAction}-aborted-${eventId}`,
-        this.getStatusAborted
-      );
-
-      // register to task completion
-      this.core.$root.$once(
-        `${taskAction}-completed-${eventId}`,
-        this.getStatusCompleted
-      );
-
-      const res = await to(
-        this.createModuleTaskForApp(this.instanceName, {
-          action: taskAction,
-          extra: {
-            title: this.$t("action." + taskAction),
-            isNotificationHidden: true,
-            eventId,
-          },
-        })
-      );
-      const err = res[0];
-
-      if (err) {
-        console.error(`error creating task ${taskAction}`, err);
-        this.error.getStatus = this.getErrorMessage(err);
+      const failed = (message) => {
+        this.error.getStatus = message;
         this.loading.getStatus = false;
-        return;
-      }
-    },
-    getStatusAborted(taskResult, taskContext) {
-      console.error(`${taskContext.action} aborted`, taskResult);
-      this.error.getStatus = this.$t("error.generic_error");
-      this.loading.getStatus = false;
-    },
-    getStatusCompleted(taskContext, taskResult) {
-      this.status = taskResult.output;
-      this.loading.getStatus = false;
+      };
+      this.runModuleTask({
+        action: "get-status",
+        completed: (output) => {
+          this.status = output;
+          this.loading.getStatus = false;
+        },
+        aborted: failed,
+        failed,
+      });
     },
     async listBackupRepositories() {
       this.loading.listBackupRepositories = true;
@@ -833,6 +827,11 @@ export default {
 .label {
   font-weight: bold;
   margin-right: $spacing-03;
+}
+
+// the enabled tag would call syncthing-app "disabled" when all is well
+.service-state ::v-deep .stats > :last-child {
+  display: none;
 }
 
 .break-word {
