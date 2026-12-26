@@ -38,6 +38,7 @@ configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="conf
     "global_discovery": renv.get("GLOBAL_DISCOVERY", "True") == "True",
     "relays": renv.get("RELAYS_ENABLED", "True") == "True",
     "backup_data": renv.get("BACKUP_DATA", "True") == "True",
-    "replace": bool(request.get("replace")),
+    # The running source of this backup has the host name too: that is not a conflict
+    "replace": bool(request.get("replace")) or sm.source_has_host(renv.get("MODULE_UUID"), renv["TRAEFIK_HOST"]),
 } | ({"admin_password": admin_password} if admin_password else {}))
 agent.assert_exp(configure_retval["exit_code"] == 0, "The configure-module subtask failed!")

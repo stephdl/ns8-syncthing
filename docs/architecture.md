@@ -160,6 +160,12 @@ again each time.
 `lets_encrypt` off. A missing user domain switches the login to the local account, with a
 random password when none was ever set.
 
+`50configure` skips the host name check when the source, found by its `MODULE_UUID`, has the
+route on this node. A host name used by another application is still refused. Both copies then
+share one device ID, which can disturb the sync, and one web address, which can open either one.
+Each copy has its own sync ports and its own route. Turning Let's Encrypt off on one turns it off
+on both.
+
 ## Clone
 
 ```mermaid

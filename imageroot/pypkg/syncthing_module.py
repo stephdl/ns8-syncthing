@@ -14,6 +14,7 @@ import time
 import urllib.error
 import urllib.request
 
+import agent
 import ldap3
 
 SECRETS_FILE = "secrets/syncthing.env"
@@ -131,6 +132,19 @@ def write_state_exclude(backup_data, path=None):
     with open(tmp, "w") as f:
         f.write("\n".join(lines) + "\n")
     os.replace(tmp, path)
+
+
+def source_has_host(source_uuid, host):
+    """Tell if the instance a backup comes from has the web route of this host on this node."""
+    if not source_uuid or not host:
+        return False
+    instances = agent.redis_connect(use_replica=True).hgetall("cluster/module_uuid")
+    return any(
+        # Traefik stores the host in lower case
+        (agent.get_route(module_id).get("host") or "").lower() == host.lower()
+        for module_id, module_uuid in instances.items()
+        if module_uuid == source_uuid and module_id != os.environ["MODULE_ID"]
+    )
 
 
 def ldap_settings(domain_conf, group):

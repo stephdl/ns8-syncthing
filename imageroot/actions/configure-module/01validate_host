@@ -14,8 +14,9 @@ agent.set_weight(os.path.basename(__file__), 0)
 
 data = json.load(sys.stdin)
 host = data["host"]
-# A host already routed to this instance is not a conflict, nor the host of the instance a restore
-# or a move replaces. A plain clone keeps the source host but has no route: the check applies.
+# A host already routed to this instance is not a conflict, nor the host of the source instance in a
+# move or a restore, in place or next to it. A plain clone keeps the source host but has no route:
+# the check applies.
 if (not data.get("replace")
         and agent.get_route(os.environ["MODULE_ID"]).get("host") != host
         and agent.http_route_in_use(domain=host)):
