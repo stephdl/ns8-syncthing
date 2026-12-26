@@ -207,7 +207,9 @@ backup** is on. Turn it off when the other devices keep full copies and the back
 matters.
 
 The index database is never in the backup. Syncthing rebuilds it with a scan after a restore.
-It also holds the web sessions: everyone logs in again after a restore or a move.
+It also holds the web sessions, so everyone logs in again after a restore. After a move or a
+clone, a session already open stays valid on the copy, even when the login has changed. It
+expires 7 days after its last use.
 
 | Operation | Device ID | Web route | State after |
 | --- | --- | --- | --- |

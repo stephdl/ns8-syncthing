@@ -193,6 +193,10 @@ of one device: see [Backup and restore](#backup-and-restore) for the effects.
 The login follows the same rule as a restore. A clone and a move also copy a pending
 `state/secrets/admin_password`: it is applied, and `ADMIN_PASSWORD_SET` becomes `True`.
 
+A web session open on the source stays valid on a clone or a moved instance, but not after a
+restore: the core copies the whole configuration volume, sessions included, while a backup leaves
+`index-v2` out.
+
 ## Actions
 
 | Action | Role |
