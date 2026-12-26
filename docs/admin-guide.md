@@ -135,7 +135,7 @@ refused shows its error under it, and the first one gets the focus.
 
 | Section | Field | Meaning |
 | --- | --- | --- |
-| Web access | Syncthing host name | Host name of the web interface, also used in the address given to devices. It must contain a dot and must not be used by another route. Changing it restarts the instance. |
+| Web access | Syncthing host name | Host name of the web interface, also used in the address given to devices. It must contain a dot and must not be used by another route. Changing it restarts the instance. See [Change the host name](#change-the-host-name). |
 | Web access | Let's Encrypt | Request a certificate for the host name. |
 | Login to the web interface | Login mode | **Local admin account** or **Members of a group of a user domain**. |
 | Login to the web interface | Admin password | Password of the `admin` account. Required at the first save in local mode, then leave the toggle off to keep it. From 8 characters to 72 bytes, with lowercase and uppercase letters, a number and a symbol. |
@@ -143,6 +143,16 @@ refused shows its error under it, and the first one gets the focus.
 | Network | Global discovery | Announce the device to the public Syncthing discovery servers. On by default. |
 | Network | Relays | Go through the public Syncthing relays when a direct connection fails. On by default. |
 | Files and backup | Include the synchronized files in the backup | On by default. See [Backup](#backup-restore-clone-and-move). |
+
+### Change the host name
+
+The host name is locked once a device knows the server. A paused or disconnected device counts.
+It is also locked while Syncthing is stopped or does not answer, because the devices are unknown.
+
+Click **Change host name** to unlock the field. Nothing changes before **Save**. To lock the
+field again, reload the page.
+
+Each device that uses the old address needs the new one.
 
 ### Login
 
