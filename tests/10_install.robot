@@ -192,3 +192,16 @@ Check if the status keeps its fields when syncthing runs
     Should Be True    ${status}[running]
     Should Not Be Empty    ${status}[device_id]
     Should Not Be Empty    ${status}[version]
+
+Check if a host name used by another application is refused
+    [Teardown]    Run task    module/${traefik}/delete-route    {"instance":"syncthing-robot-route"}
+    ${out} =    Execute Command    redis-cli get node/1/default_instance/traefik
+    Set Suite Variable    ${traefik}    ${out.strip()}
+    # Nothing listens on the target: the redirect to HTTPS is enough to mark the host as used
+    Run task    module/${traefik}/set-route
+    ...    {"instance":"syncthing-robot-route","url":"http://127.0.0.1:9","host":"taken.ns8-ci.test","lets_encrypt":false,"http2https":true}
+    Task should fail validation    module/${module_id}/configure-module
+    ...    {"host":"taken.ns8-ci.test","lets_encrypt":false,"auth_mode":"local","user_domain":"","allowed_group":"","global_discovery":false,"relays":false,"backup_data":true}
+    ...    domain_already_used_in_traefik
+    ${config} =    Get configuration
+    Should Be Equal    ${config}[host]    ${TEST_HOST}

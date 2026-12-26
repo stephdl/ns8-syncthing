@@ -21,6 +21,29 @@ Files in the last snapshot
     Should Be Equal As Integers    ${rc}    0    ${out}
     RETURN    ${out}
 
+The copy is restored
+    Should Not Be Empty    ${copy_id}    the restore next to the source did not complete
+
+Installed instances
+    ${out} =    Execute Command    redis-cli hkeys cluster/module_uuid
+    ${instances} =    Evaluate    $out.split()
+    RETURN    ${instances}
+
+Syncthing listens on its own ports only
+    [Arguments]    ${instance}
+    ${config} =    Get configuration    ${instance}
+    ${status} =    Instance API    GET    /rest/system/status    instance=${instance}
+    ${listeners} =    Evaluate    {k: v['error'] for k, v in $status['connectionServiceStatus'].items()}
+    ${expected} =    Evaluate
+    ...    {'tcp://0.0.0.0:${config}[sync_tcp_port]': None, 'quic://0.0.0.0:${config}[sync_udp_port]': None}
+    Should Be Equal    ${listeners}    ${expected}
+
+Route is gone
+    [Arguments]    ${instance}
+    ${traefik} =    Execute Command    redis-cli get node/${module_node}/default_instance/traefik
+    ${routes} =    Run task    module/${traefik.strip()}/list-routes    {"expand_list":false}
+    Should Not Contain    ${routes}    ${instance}
+
 *** Test Cases ***
 Record the instance before the backup
     Write instance file    /var/syncthing/data/robot/backup.txt    before-backup
@@ -72,6 +95,68 @@ Back up syncthing with its files
     Should Not Contain    ${files}    index-v2
     # Changed after the backup: the restore must bring back the old state
     Write instance file    /var/syncthing/data/robot/backup.txt    after-backup
+
+Restore syncthing next to its source
+    Set Suite Variable    ${copy_id}    ${EMPTY}
+    ${instances} =    Installed instances
+    Set Suite Variable    ${instances_before_copy}    ${instances}
+    ${config} =    Get configuration
+    Set Suite Variable    ${source_config}    ${config}
+    ${out} =    Run task    cluster/restore-module
+    ...    {"repository":"${repository}","path":"syncthing/${module_uuid}","snapshot":"${snapshot}","node":${module_node},"replace":false}
+    Set Suite Variable    ${copy_id}    ${out}[module_id]
+    Should Not Be Equal    ${copy_id}    ${module_id}
+    # With the UUID of the source, the restore in place would remove the copy too
+    Should Not Be Equal    ${out}[module_uuid]    ${module_uuid}
+
+Check if the copy is like its source
+    [Setup]    The copy is restored
+    ${config} =    Get configuration    ${copy_id}
+    Should Be Equal    ${config}[host]    ${TEST_HOST}
+    Should Be Equal    ${config}[auth_mode]    local
+    Should Be True    ${config}[admin_password_set]
+    Should Be True    ${config}[route_configured]
+    Should Not Be True    ${config}[lets_encrypt]
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running    ${copy_id}
+    ${status} =    Get sync status    ${copy_id}
+    Should Be Equal    ${status}[device_id]    ${device_id}
+    ${out} =    Instance file    /var/syncthing/data/robot/backup.txt    ${copy_id}
+    Should Be Equal    ${out}    before-backup
+    Direct login should give    ${copy_id}    admin    ${ADMIN_PASSWORD}    204
+    Direct login should give    ${copy_id}    admin    Wrong,Pass1    403
+
+Check if the source is left as it was
+    [Setup]    The copy is restored
+    ${config} =    Get configuration
+    Should Be Equal    ${config}    ${source_config}
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user is-active syncthing.service syncthing-app.service
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    Syncthing is running
+    ${out} =    Instance file    /var/syncthing/data/robot/backup.txt
+    Should Be Equal    ${out}    after-backup
+    Direct login should give    ${module_id}    admin    ${ADMIN_PASSWORD}    204
+    ${copy_config} =    Get configuration    ${copy_id}
+    Should Not Be Equal    ${copy_config}[sync_tcp_port]    ${config}[sync_tcp_port]
+    Should Not Be Equal    ${copy_config}[sync_udp_port]    ${config}[sync_udp_port]
+    FOR    ${instance}    IN    ${module_id}    ${copy_id}
+        Wait Until Keyword Succeeds    30 seconds    3 seconds    Syncthing listens on its own ports only    ${instance}
+    END
+
+Remove the copy
+    # A failed restore gives no id but leaves an instance: find it by its host name
+    ${instances} =    Installed instances
+    ${new} =    Evaluate    sorted(set($instances) - set($instances_before_copy) - {$module_id})
+    FOR    ${instance}    IN    @{new}
+        ${host} =    Module environment    TRAEFIK_HOST    ${instance}
+        IF    '${host}' != '${TEST_HOST}'    CONTINUE
+        ${rc} =    Execute Command    remove-module --no-preserve ${instance}
+        ...    return_rc=True    return_stdout=False
+        Should Be Equal As Integers    ${rc}    0
+        # Traefik drops the route after remove-module returns
+        Wait Until Keyword Succeeds    60 seconds    3 seconds    Route is gone    ${instance}
+    END
+    Login should give    admin    ${ADMIN_PASSWORD}    204
 
 Restore syncthing in place
     ${out} =    Run task    cluster/restore-module

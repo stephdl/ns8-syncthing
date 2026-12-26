@@ -25,15 +25,18 @@ Configure domain login
     ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"ldap","user_domain":"${user_domain}","allowed_group":"${group}","global_discovery":false,"relays":false,"backup_data":true}
 
 Get configuration
-    ${config} =    Run task    module/${module_id}/get-configuration    {}
+    [Arguments]    ${instance}=${module_id}
+    ${config} =    Run task    module/${instance}/get-configuration    {}
     RETURN    ${config}
 
 Get sync status
-    ${status} =    Run task    module/${module_id}/get-sync-status    {}
+    [Arguments]    ${instance}=${module_id}
+    ${status} =    Run task    module/${instance}/get-sync-status    {}
     RETURN    ${status}
 
 Syncthing is running
-    ${status} =    Get sync status
+    [Arguments]    ${instance}=${module_id}
+    ${status} =    Get sync status    ${instance}
     Should Be True    ${status}[running]
 
 Login code
@@ -48,25 +51,33 @@ Login should give
     ${code} =    Login code    ${user}    ${pass}
     Should Be Equal    ${code}    ${expected}    login of ${user}
 
+Direct login should give
+    [Documentation]    Log in on the port of the instance: two instances may share the host name in Traefik
+    [Arguments]    ${instance}    ${user}    ${pass}    ${expected}
+    ${port} =    Module environment    TCP_PORT    ${instance}
+    ${code} =    Execute Command
+    ...    curl -s --max-time 20 -o /dev/null -w '\%{http_code}' -H 'Content-Type: application/json' -d '{"username":"${user}","password":"${pass}"}' http://127.0.0.1:${port}/rest/noauth/auth/password
+    Should Be Equal    ${code}    ${expected}    login of ${user} on ${instance}
+
 Instance API
     [Documentation]    Call the REST API of the instance with its own API key
-    [Arguments]    ${method}    ${path}    ${data}=${EMPTY}
+    [Arguments]    ${method}    ${path}    ${data}=${EMPTY}    ${instance}=${module_id}
     Put File    ${CURDIR}/st-api.py    /tmp/st-api.py    mode=0644
     ${arg} =    Set Variable If    '''${data}'''    '${data}'    ${EMPTY}
-    ${out}    ${rc} =    Execute Command    runagent -m ${module_id} python3 /tmp/st-api.py ${method} ${path} ${arg}
+    ${out}    ${rc} =    Execute Command    runagent -m ${instance} python3 /tmp/st-api.py ${method} ${path} ${arg}
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}    0    ${out}
     ${response} =    Evaluate    json.loads('''${out}''')    modules=json
     RETURN    ${response}
 
 Instance file
-    [Arguments]    ${path}
-    ${out} =    Execute Command    runagent -m ${module_id} podman exec syncthing-app cat ${path}
+    [Arguments]    ${path}    ${instance}=${module_id}
+    ${out} =    Execute Command    runagent -m ${instance} podman exec syncthing-app cat ${path}
     RETURN    ${out}
 
 Module environment
-    [Arguments]    ${name}
-    ${out} =    Execute Command    runagent -m ${module_id} printenv ${name}
+    [Arguments]    ${name}    ${instance}=${module_id}
+    ${out} =    Execute Command    runagent -m ${instance} printenv ${name}
     RETURN    ${out.strip()}
 
 Write instance file
