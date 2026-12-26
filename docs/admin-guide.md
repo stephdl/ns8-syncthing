@@ -130,16 +130,19 @@ this node.
 
 ## Settings
 
-| Field | Meaning |
-| --- | --- |
-| Syncthing host name | Host name of the web interface, also used in the address given to devices. It must contain a dot and must not be used by another route. Changing it restarts the instance. |
-| Let's Encrypt | Request a certificate for the host name. |
-| Login to the web interface | **Local admin account** or **Members of a group of a user domain**. |
-| Admin password | Password of the `admin` account. Required at the first save in local mode, then leave the toggle off to keep it. From 8 characters to 72 bytes, with lowercase and uppercase letters, a number and a symbol. |
-| User domain, Allowed group | For the domain login: only the members of this group can log in. |
-| Global discovery | Announce the device to the public Syncthing discovery servers. On by default. |
-| Relays | Go through the public Syncthing relays when a direct connection fails. On by default. |
-| Include the synchronized files in the backup | On by default. See [Backup](#backup-restore-clone-and-move). |
+The page has four sections. **Save** stays at the bottom of the window. A field that is
+refused shows its error under it, and the first one gets the focus.
+
+| Section | Field | Meaning |
+| --- | --- | --- |
+| Web access | Syncthing host name | Host name of the web interface, also used in the address given to devices. It must contain a dot and must not be used by another route. Changing it restarts the instance. |
+| Web access | Let's Encrypt | Request a certificate for the host name. |
+| Login to the web interface | Login mode | **Local admin account** or **Members of a group of a user domain**. |
+| Login to the web interface | Admin password | Password of the `admin` account. Required at the first save in local mode, then leave the toggle off to keep it. From 8 characters to 72 bytes, with lowercase and uppercase letters, a number and a symbol. |
+| Login to the web interface | User domain, Allowed group | For the domain login: only the members of this group can log in. |
+| Network | Global discovery | Announce the device to the public Syncthing discovery servers. On by default. |
+| Network | Relays | Go through the public Syncthing relays when a direct connection fails. On by default. |
+| Files and backup | Include the synchronized files in the backup | On by default. See [Backup](#backup-restore-clone-and-move). |
 
 ### Login
 
@@ -163,7 +166,8 @@ a small group. Nested groups count on Active Directory. On OpenLDAP only direct 
 
 A group change applies at the next login: Syncthing asks the directory each time. An open
 session stays valid while it is used, and expires after 7 days without a request. Syncthing
-keeps the sessions in its database, so a restart does not end them.
+keeps the sessions in its database, so a restart does not end them. The Settings page reminds
+you of this after a change of login mode, user domain, group or admin password.
 
 If the user domain does not exist or the group is not in it, the save is refused. If ldapproxy
 or the directory does not answer, the settings are stored but the task fails: Syncthing keeps
@@ -183,8 +187,8 @@ Without a port forward, devices still connect through:
   encrypted end to end, but the relays are slower.
 
 Turn both off only when every device reaches the node directly, for example on a LAN or a VPN.
-Then add the address by hand on each device. The Status page shows it under **Connect a
-device**.
+Then add the address by hand on each device. The Settings page shows it when both are off,
+and so does the Status page under **Connect a device**.
 
 Local discovery is always off. Its broadcast port is fixed, it would clash between instances,
 and it does not leave the container network.

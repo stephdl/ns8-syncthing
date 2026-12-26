@@ -6,6 +6,7 @@ Resource    syncthing.resource
 ${CLUSTER_USER}      admin
 ${CLUSTER_PASSWORD}  Nethesis,1234
 ${SCREENSHOTS}       ${OUTPUT DIR}/browser/screenshot
+${HOST_FIELD}        input[placeholder="sync.example.org"]
 
 *** Keywords ***
 Login to cluster-admin
@@ -30,6 +31,38 @@ Open the module page
     # The page reads its data through a task: let it fill before the shot
     Sleep    5s
 
+Open the configured Settings page
+    Open the module page    settings    Settings
+    # The host field fills when the configuration has loaded
+    Get Property    iframe >>> ${HOST_FIELD}    value    ==    ${TEST_HOST}
+
+Scroll the module page to
+    [Arguments]    ${position}
+    # The module page scrolls inside its iframe. position: top or end
+    ${top} =    Set Variable If    '${position}' == 'top'    0    e.ownerDocument.scrollingElement.scrollHeight
+    Evaluate JavaScript    iframe >>> .save-bar
+    ...    (e) => e.ownerDocument.scrollingElement.scrollTo({top: ${top}, behavior: 'instant'})
+
+Save bar should be inside the window
+    [Arguments]    ${height}
+    ${bar} =    Get BoundingBox    iframe >>> .save-bar
+    Should Be True    ${bar}[y] >= 0 and ${bar}[y] + ${bar}[height] <= ${height} + 1    Save bar: ${bar}
+
+Element should end above the Save bar
+    [Arguments]    ${selector}
+    ${box} =    Get BoundingBox    iframe >>> ${selector}
+    ${bar} =    Get BoundingBox    iframe >>> .save-bar
+    Should Be True    ${box}[y] >= 0 and ${box}[y] + ${box}[height] <= ${bar}[y] + 1
+    ...    ${selector}: ${box}, Save bar: ${bar}
+
+Check the Save bar at both ends of the page
+    [Arguments]    ${height}
+    Scroll the module page to    top
+    Save bar should be inside the window    ${height}
+    Scroll the module page to    end
+    Save bar should be inside the window    ${height}
+    Element should end above the Save bar    .settings-section >> nth=3
+
 *** Test Cases ***
 Check the pages of the module and take screenshots
     [Tags]    ui
@@ -42,13 +75,80 @@ Check the pages of the module and take screenshots
     Wait For Elements State    iframe >>> .info-card:has-text("Synchronized files") >> button:has-text("Go to settings")    visible    timeout=20s
     Take Screenshot    filename=${SCREENSHOTS}/1._Status.png
     Open the module page    settings    Settings
+    FOR    ${section}    IN    Web access    Login to the web interface    Network    Files and backup
+        Wait For Elements State    iframe >>> h3 >> text="${section}"    visible
+    END
     Take Screenshot    filename=${SCREENSHOTS}/2._Settings.png
     # The domain login shows the domain and group fields
     Click    iframe >>> text="Members of a group of a user domain"
+    Wait For Elements State    iframe >>> text="Open sessions stay valid"    visible
     Take Screenshot    filename=${SCREENSHOTS}/3._Settings_domain_login.png
     Open the module page    about    About
     Take Screenshot    filename=${SCREENSHOTS}/4._About.png
     Close Browser
+
+Check the Save bar of the Settings page
+    [Tags]    ui
+    [Teardown]    Close Browser
+    Open cluster-admin in a browser
+    Set Viewport Size    1440    800
+    Open the configured Settings page
+    Check the Save bar at both ends of the page    800
+    # Desktop: the section text is on the left of its fields
+    ${intro} =    Get BoundingBox    iframe >>> .settings-section >> nth=0 >> .section-intro
+    ${body} =    Get BoundingBox    iframe >>> .settings-section >> nth=0 >> .section-body
+    Should Be True    ${intro}[x] + ${intro}[width] <= ${body}[x] + 1    text: ${intro}, fields: ${body}
+    Set Viewport Size    375    812
+    # Phone: the section text is above its fields
+    Wait Until Keyword Succeeds    10 seconds    1 second    Check the Save bar at both ends of the page    812
+    ${intro} =    Get BoundingBox    iframe >>> .settings-section >> nth=0 >> .section-intro
+    ${body} =    Get BoundingBox    iframe >>> .settings-section >> nth=0 >> .section-body
+    Should Be True    ${intro}[y] + ${intro}[height] <= ${body}[y] + 1    text: ${intro}, fields: ${body}
+    Scroll the module page to    top
+    Take Screenshot    filename=${SCREENSHOTS}/6._Settings_phone.png
+
+Check the notices of the Settings page
+    [Tags]    ui
+    [Teardown]    Close Browser
+    ${config} =    Get configuration
+    ${address} =    Set Variable    text="Address to use: tcp://${TEST_HOST}:${config}[sync_tcp_port]"
+    Open cluster-admin in a browser
+    Open the configured Settings page
+    Get Element Count    iframe >>> text="Open sessions stay valid"    ==    0
+    Click    iframe >>> text="Members of a group of a user domain"
+    Wait For Elements State    iframe >>> text="Open sessions stay valid"    visible
+    Click    iframe >>> text="Local admin account"
+    Wait For Elements State    iframe >>> text="Open sessions stay valid"    detached
+    # The instance is saved with discovery and relays off
+    Wait For Elements State    iframe >>> ${address}    visible
+    # The first toggle of the Network section is global discovery
+    Click    iframe >>> .settings-section >> nth=2 >> .bx--toggle__switch >> nth=0
+    Wait For Elements State    iframe >>> ${address}    detached
+    Click    iframe >>> .settings-section >> nth=2 >> .bx--toggle__switch >> nth=0
+    Wait For Elements State    iframe >>> ${address}    visible
+    Fill Text    iframe >>> ${HOST_FIELD}    ${EMPTY}
+    Wait For Elements State    iframe >>> text=/Address to use:/    detached
+
+Check a bad host name in the Settings page
+    [Tags]    ui
+    [Teardown]    Close Browser
+    ${before} =    Get configuration
+    Open cluster-admin in a browser
+    Set Viewport Size    375    812
+    Open the configured Settings page
+    # Refused by the input schema of configure-module: no step runs, nothing is saved
+    Fill Text    iframe >>> ${HOST_FIELD}    cloud
+    Scroll the module page to    end
+    Click    iframe >>> .save-bar >> button:has-text("Save")
+    ${error} =    Set Variable    text="Must be a valid fully qualified domain name"
+    Wait For Elements State    iframe >>> ${error}    visible    timeout=30s
+    Get Element Count    iframe >>> text=/settings\\./    ==    0
+    Wait Until Keyword Succeeds    10 seconds    1 second    Element should end above the Save bar    ${error}
+    Element should end above the Save bar    ${HOST_FIELD}
+    ${focused} =    Evaluate JavaScript    iframe >>> ${HOST_FIELD}    (e) => e.ownerDocument.activeElement === e
+    Should Be True    ${focused}    the host field has no focus
+    ${after} =    Get configuration
+    Should Be Equal    ${after}    ${before}
 
 Check the Status page when syncthing is stopped
     [Tags]    ui
