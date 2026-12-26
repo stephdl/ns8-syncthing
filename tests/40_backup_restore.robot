@@ -2,6 +2,11 @@
 Library    SSHLibrary
 Resource    syncthing.resource
 
+*** Variables ***
+# Empty until the move and the clone succeed, for the cases that need them
+${moved_id}    ${EMPTY}
+${waiting_id}    ${EMPTY}
+
 *** Keywords ***
 The restore has run
     # Without it the checks below would pass against the old instance
@@ -26,6 +31,12 @@ The copy is restored
 
 The clone is made
     Should Not Be Empty    ${clone_id}    the clone did not complete
+
+The clone is moved
+    Should Not Be Empty    ${moved_id}    the move did not complete
+
+An instance waits for its password
+    Should Not Be Empty    ${waiting_id}    no instance waits for its password
 
 Installed instances
     ${out} =    Execute Command    redis-cli hkeys cluster/module_uuid
@@ -71,6 +82,22 @@ Instance is like its source
     Should Be Equal    ${out}    ${expected_file}
     Direct login should give    ${instance}    admin    ${ADMIN_PASSWORD}    204
     Direct login should give    ${instance}    admin    Wrong,Pass1    403
+
+Instance waits for a new password
+    [Arguments]    ${instance}
+    ${config} =    Get configuration    ${instance}
+    Should Be Equal    ${config}[auth_mode]    local
+    Should Be Equal    ${config}[admin_password_set]    ${FALSE}
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running    ${instance}
+    Services are active    ${instance}
+    ${port} =    Module environment    TCP_PORT    ${instance}
+    ${code} =    Execute Command
+    ...    curl -s --max-time 20 -o /dev/null -w '\%{http_code}' http://127.0.0.1:${port}/rest/system/status
+    Should Be Equal    ${code}    403
+    # The old password still works if no new random one replaced it
+    Direct login should give    ${instance}    admin    ${ADMIN_PASSWORD}    403
+    # The admin is refused in domain mode too: only this shows that the domain login is off
+    Direct login should give    ${instance}    u1    ${password}    403
 
 Source is left as it was
     [Arguments]    ${copy}
@@ -210,11 +237,46 @@ Move the clone
     ...    {"module":"${clone_id}","node":${module_node},"replace":true}
     Should Not Be Equal    ${out}[module_id]    ${clone_id}
     Should Be Equal    ${out}[module_uuid]    ${clone_uuid}
+    Set Suite Variable    ${moved_id}    ${out}[module_id]
     ${rc} =    Execute Command    runagent -m ${clone_id} true
     ...    return_rc=True    return_stdout=False
     Should Not Be Equal As Integers    ${rc}    0    ${clone_id} must be gone after a replace
     Instance is like its source    ${out}[module_id]    after-backup
     Services are active    ${out}[module_id]
+
+Move an instance without its user domain
+    [Setup]    The clone is moved
+    Configure domain login    instance=${moved_id}
+    Wait Until Keyword Succeeds    30 seconds    3 seconds
+    ...    Direct login should give    ${moved_id}    u1    ${password}    204
+    # The other suites still need the real domain, so only this instance loses it
+    ${rc} =    Execute Command
+    ...    runagent -m ${moved_id} python3 -c "import agent; agent.mset_env({'USER_DOMAIN': 'missing.ns8-ci.test', 'ADMIN_PASSWORD_SET': ''})"
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    ${out} =    Run task    cluster/clone-module
+    ...    {"module":"${moved_id}","node":${module_node},"replace":true}
+    Set Suite Variable    ${waiting_id}    ${out}[module_id]
+    Instance waits for a new password    ${waiting_id}
+
+Clone an instance that waits for its password
+    [Setup]    An instance waits for its password
+    ${out} =    Run task    cluster/clone-module
+    ...    {"module":"${waiting_id}","node":${module_node},"replace":false}
+    Should Not Be Equal    ${out}[module_id]    ${waiting_id}
+    Set Suite Variable    ${waiting_id}    ${out}[module_id]
+    Instance waits for a new password    ${waiting_id}
+
+Check if a waiting instance asks for a password
+    [Setup]    An instance waits for its password
+    Task should fail validation    module/${waiting_id}/configure-module
+    ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"local","user_domain":"","allowed_group":"","global_discovery":false,"relays":false,"backup_data":true}
+    ...    admin_password_required
+    Configure local login    instance=${waiting_id}
+    ${config} =    Get configuration    ${waiting_id}
+    Should Be Equal    ${config}[admin_password_set]    ${TRUE}
+    Wait Until Keyword Succeeds    30 seconds    3 seconds
+    ...    Direct login should give    ${waiting_id}    admin    ${ADMIN_PASSWORD}    204
 
 Remove the clone
     Remove the instances added since    ${instances_before_clone}
