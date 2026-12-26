@@ -2,7 +2,7 @@
     "$schema": "http://json-schema.org/draft-07/schema#",
     "title": "get-sync-status output",
     "$id": "http://schema.nethserver.org/syncthing/get-sync-status-output.json",
-    "description": "Device ID and counters of the running Syncthing",
+    "description": "Device ID, counters and sync health of the running Syncthing. A null field is unknown",
     "examples": [
         {
             "running": true,
@@ -10,17 +10,76 @@
             "version": "v2.1.7",
             "folders": 2,
             "devices": 3,
-            "connected_devices": 1
+            "connected_devices": 1,
+            "folder_states": {"up_to_date": 1, "incomplete": 1, "error": 0, "paused": 0},
+            "folders_outside_data": 0,
+            "data": {"files": 1520, "bytes": 734003200},
+            "disk": {"free": 52613349376, "size": 105089261568},
+            "devices_never_connected": 1,
+            "last_device_seen": "2026-12-20T09:15:32+00:00",
+            "pending_devices": 0,
+            "pending_folders": 1,
+            "listening": true
+        },
+        {
+            "running": false,
+            "device_id": "",
+            "version": "",
+            "folders": 0,
+            "devices": 0,
+            "connected_devices": 0,
+            "folder_states": null,
+            "folders_outside_data": null,
+            "data": null,
+            "disk": null,
+            "devices_never_connected": null,
+            "last_device_seen": null,
+            "pending_devices": null,
+            "pending_folders": null,
+            "listening": null
         }
     ],
     "type": "object",
-    "required": ["running", "device_id", "version", "folders", "devices", "connected_devices"],
+    "required": ["running", "device_id", "version", "folders", "devices", "connected_devices",
+        "folder_states", "folders_outside_data", "data", "disk", "devices_never_connected", "last_device_seen", "pending_devices", "pending_folders", "listening"],
     "properties": {
         "running": {"type": "boolean"},
         "device_id": {"type": "string"},
         "version": {"type": "string"},
         "folders": {"type": "integer"},
         "devices": {"type": "integer"},
-        "connected_devices": {"type": "integer"}
+        "connected_devices": {"type": "integer"},
+        "folder_states": {
+            "type": ["object", "null"],
+            "required": ["up_to_date", "incomplete", "error", "paused"],
+            "properties": {
+                "up_to_date": {"type": "integer", "minimum": 0},
+                "incomplete": {"type": "integer", "minimum": 0},
+                "error": {"type": "integer", "minimum": 0},
+                "paused": {"type": "integer", "minimum": 0}
+            }
+        },
+        "folders_outside_data": {"type": ["integer", "null"]},
+        "data": {
+            "type": ["object", "null"],
+            "required": ["files", "bytes"],
+            "properties": {
+                "files": {"type": "integer", "minimum": 0},
+                "bytes": {"type": "integer", "minimum": 0}
+            }
+        },
+        "disk": {
+            "type": ["object", "null"],
+            "required": ["free", "size"],
+            "properties": {
+                "free": {"type": "integer", "minimum": 0},
+                "size": {"type": "integer", "minimum": 0}
+            }
+        },
+        "devices_never_connected": {"type": ["integer", "null"]},
+        "last_device_seen": {"type": ["string", "null"]},
+        "pending_devices": {"type": ["integer", "null"]},
+        "pending_folders": {"type": ["integer", "null"]},
+        "listening": {"type": ["boolean", "null"]}
     }
 }

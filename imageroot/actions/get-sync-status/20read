@@ -8,9 +8,11 @@
 import sys
 import json
 import agent
+import syncthing_health
 import syncthing_module as sm
 
 status = {"running": False, "device_id": "", "version": "", "folders": 0, "devices": 0, "connected_devices": 0}
+status.update(syncthing_health.NULLS)
 # One retry only: the Status page waits for this answer when Syncthing is stopped
 try:
     system = sm.request("GET", "/rest/system/status", timeout=5, retries=1)
@@ -30,5 +32,6 @@ else:
         "devices": len([d for d in config["devices"] if d["deviceID"] != my_id]),
         "connected_devices": len([c for c in connections["connections"].values() if c.get("connected")]),
     })
+    status.update(syncthing_health.health(system, config))
 
 json.dump(status, fp=sys.stdout)

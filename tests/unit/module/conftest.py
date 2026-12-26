@@ -17,6 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "tests/unit/stubs"), str(ROOT / "imageroot/pypkg")]
 
 import agent  # noqa: E402,F401
+import syncthing_health  # noqa: E402
 import syncthing_module  # noqa: E402
 
 MODULE_ENV = ["TCP_PORT", "TCP_PORTS", "UDP_PORT", "AGENT_INSTALL_DIR"]
@@ -48,6 +49,12 @@ def sm(tmp_path, monkeypatch):
     # The secrets and the state paths of the module are relative to its state directory
     monkeypatch.chdir(tmp_path)
     return syncthing_module
+
+
+@pytest.fixture
+def health(sm):
+    """The sync health library, on top of the module library."""
+    return syncthing_health
 
 
 class Directory:
