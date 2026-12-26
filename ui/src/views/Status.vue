@@ -218,15 +218,18 @@
               :loading="isSyncLoading"
               class="min-height-card"
             >
+              <!-- NsInfoCard never shows a slot that is empty at first render -->
               <template slot="content">
-                <div v-if="isSyncKnown && !isSyncLoading" class="card-rows">
-                  <div class="card-row">{{ foldersLine }}</div>
-                  <div v-if="foldersTag" class="card-row">
-                    <cv-tag
-                      :kind="foldersTag.kind"
-                      :label="foldersTag.label"
-                    ></cv-tag>
-                  </div>
+                <div class="card-rows">
+                  <template v-if="isSyncKnown && !isSyncLoading">
+                    <div class="card-row">{{ foldersLine }}</div>
+                    <div v-if="foldersTag" class="card-row">
+                      <cv-tag
+                        :kind="foldersTag.kind"
+                        :label="foldersTag.label"
+                      ></cv-tag>
+                    </div>
+                  </template>
                 </div>
               </template>
             </NsInfoCard>
@@ -239,10 +242,12 @@
               class="min-height-card"
             >
               <template slot="content">
-                <div v-if="isSyncKnown && !isSyncLoading" class="card-rows">
-                  <div v-if="devicesLine" class="card-row">
-                    {{ devicesLine }}
-                  </div>
+                <div class="card-rows">
+                  <template v-if="isSyncKnown && !isSyncLoading">
+                    <div v-if="devicesLine" class="card-row">
+                      {{ devicesLine }}
+                    </div>
+                  </template>
                 </div>
               </template>
             </NsInfoCard>
@@ -255,17 +260,19 @@
               class="min-height-card"
             >
               <template slot="content">
-                <div v-if="isSyncKnown && !isSyncLoading" class="card-rows">
-                  <div class="card-row">{{ filesLine }}</div>
-                  <div class="card-row">
-                    <NsButton
-                      kind="ghost"
-                      :icon="ArrowRight20"
-                      @click="goToAppPage(instanceName, 'settings')"
-                    >
-                      {{ $t("status.go_to_settings") }}
-                    </NsButton>
-                  </div>
+                <div class="card-rows">
+                  <template v-if="isSyncKnown && !isSyncLoading">
+                    <div class="card-row">{{ filesLine }}</div>
+                    <div class="card-row">
+                      <NsButton
+                        kind="ghost"
+                        :icon="ArrowRight20"
+                        @click="goToAppPage(instanceName, 'settings')"
+                      >
+                        {{ $t("status.go_to_settings") }}
+                      </NsButton>
+                    </div>
+                  </template>
                 </div>
               </template>
             </NsInfoCard>
