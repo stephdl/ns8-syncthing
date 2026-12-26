@@ -24,6 +24,9 @@ Files in the last snapshot
 The copy is restored
     Should Not Be Empty    ${copy_id}    the restore next to the source did not complete
 
+The clone is made
+    Should Not Be Empty    ${clone_id}    the clone did not complete
+
 Installed instances
     ${out} =    Execute Command    redis-cli hkeys cluster/module_uuid
     ${instances} =    Evaluate    $out.split()
@@ -43,6 +46,63 @@ Route is gone
     ${traefik} =    Execute Command    redis-cli get node/${module_node}/default_instance/traefik
     ${routes} =    Run task    module/${traefik.strip()}/list-routes    {"expand_list":false}
     Should Not Contain    ${routes}    ${instance}
+
+Services are active
+    [Arguments]    ${instance}
+    # With several units, is-active succeeds as soon as one is active
+    FOR    ${unit}    IN    syncthing.service    syncthing-app.service
+        ${rc} =    Execute Command    runagent -m ${instance} systemctl --user is-active ${unit}
+        ...    return_rc=True    return_stdout=False
+        Should Be Equal As Integers    ${rc}    0    ${unit} is not active on ${instance}
+    END
+
+Instance is like its source
+    [Arguments]    ${instance}    ${expected_file}
+    ${config} =    Get configuration    ${instance}
+    Should Be Equal    ${config}[host]    ${TEST_HOST}
+    Should Be Equal    ${config}[auth_mode]    local
+    Should Be True    ${config}[admin_password_set]
+    Should Be True    ${config}[route_configured]
+    Should Not Be True    ${config}[lets_encrypt]
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running    ${instance}
+    ${status} =    Get sync status    ${instance}
+    Should Be Equal    ${status}[device_id]    ${device_id}
+    ${out} =    Instance file    /var/syncthing/data/robot/backup.txt    ${instance}
+    Should Be Equal    ${out}    ${expected_file}
+    Direct login should give    ${instance}    admin    ${ADMIN_PASSWORD}    204
+    Direct login should give    ${instance}    admin    Wrong,Pass1    403
+
+Source is left as it was
+    [Arguments]    ${copy}
+    ${config} =    Get configuration
+    Should Be Equal    ${config}    ${source_config}
+    Services are active    ${module_id}
+    Syncthing is running
+    ${out} =    Instance file    /var/syncthing/data/robot/backup.txt
+    Should Be Equal    ${out}    after-backup
+    Direct login should give    ${module_id}    admin    ${ADMIN_PASSWORD}    204
+    ${copy_config} =    Get configuration    ${copy}
+    Should Not Be Equal    ${copy_config}[sync_tcp_port]    ${config}[sync_tcp_port]
+    Should Not Be Equal    ${copy_config}[sync_udp_port]    ${config}[sync_udp_port]
+    FOR    ${instance}    IN    ${module_id}    ${copy}
+        Wait Until Keyword Succeeds    30 seconds    3 seconds    Syncthing listens on its own ports only    ${instance}
+    END
+
+Remove the instances added since
+    [Arguments]    ${instances_before}
+    # A failed restore or clone gives no id but leaves an instance: find it by its host name
+    ${instances} =    Installed instances
+    ${new} =    Evaluate    sorted(set($instances) - set($instances_before) - {$module_id})
+    FOR    ${instance}    IN    @{new}
+        ${host} =    Module environment    TRAEFIK_HOST    ${instance}
+        IF    '${host}' != '${TEST_HOST}'    CONTINUE
+        ${rc} =    Execute Command    remove-module --no-preserve ${instance}
+        ...    return_rc=True    return_stdout=False
+        Should Be Equal As Integers    ${rc}    0
+        # Traefik drops the route after remove-module returns
+        Wait Until Keyword Succeeds    60 seconds    3 seconds    Route is gone    ${instance}
+    END
+    Login should give    admin    ${ADMIN_PASSWORD}    204
 
 *** Test Cases ***
 Record the instance before the backup
@@ -111,52 +171,53 @@ Restore syncthing next to its source
 
 Check if the copy is like its source
     [Setup]    The copy is restored
-    ${config} =    Get configuration    ${copy_id}
-    Should Be Equal    ${config}[host]    ${TEST_HOST}
-    Should Be Equal    ${config}[auth_mode]    local
-    Should Be True    ${config}[admin_password_set]
-    Should Be True    ${config}[route_configured]
-    Should Not Be True    ${config}[lets_encrypt]
-    Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running    ${copy_id}
-    ${status} =    Get sync status    ${copy_id}
-    Should Be Equal    ${status}[device_id]    ${device_id}
-    ${out} =    Instance file    /var/syncthing/data/robot/backup.txt    ${copy_id}
-    Should Be Equal    ${out}    before-backup
-    Direct login should give    ${copy_id}    admin    ${ADMIN_PASSWORD}    204
-    Direct login should give    ${copy_id}    admin    Wrong,Pass1    403
+    Instance is like its source    ${copy_id}    before-backup
 
 Check if the source is left as it was
     [Setup]    The copy is restored
-    ${config} =    Get configuration
-    Should Be Equal    ${config}    ${source_config}
-    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user is-active syncthing.service syncthing-app.service
-    ...    return_rc=True    return_stdout=False
-    Should Be Equal As Integers    ${rc}    0
-    Syncthing is running
-    ${out} =    Instance file    /var/syncthing/data/robot/backup.txt
-    Should Be Equal    ${out}    after-backup
-    Direct login should give    ${module_id}    admin    ${ADMIN_PASSWORD}    204
-    ${copy_config} =    Get configuration    ${copy_id}
-    Should Not Be Equal    ${copy_config}[sync_tcp_port]    ${config}[sync_tcp_port]
-    Should Not Be Equal    ${copy_config}[sync_udp_port]    ${config}[sync_udp_port]
-    FOR    ${instance}    IN    ${module_id}    ${copy_id}
-        Wait Until Keyword Succeeds    30 seconds    3 seconds    Syncthing listens on its own ports only    ${instance}
-    END
+    Source is left as it was    ${copy_id}
 
 Remove the copy
-    # A failed restore gives no id but leaves an instance: find it by its host name
+    Remove the instances added since    ${instances_before_copy}
+
+Clone syncthing on the same node
+    Set Suite Variable    ${clone_id}    ${EMPTY}
     ${instances} =    Installed instances
-    ${new} =    Evaluate    sorted(set($instances) - set($instances_before_copy) - {$module_id})
-    FOR    ${instance}    IN    @{new}
-        ${host} =    Module environment    TRAEFIK_HOST    ${instance}
-        IF    '${host}' != '${TEST_HOST}'    CONTINUE
-        ${rc} =    Execute Command    remove-module --no-preserve ${instance}
-        ...    return_rc=True    return_stdout=False
-        Should Be Equal As Integers    ${rc}    0
-        # Traefik drops the route after remove-module returns
-        Wait Until Keyword Succeeds    60 seconds    3 seconds    Route is gone    ${instance}
-    END
-    Login should give    admin    ${ADMIN_PASSWORD}    204
+    Set Suite Variable    ${instances_before_clone}    ${instances}
+    ${config} =    Get configuration
+    Set Suite Variable    ${source_config}    ${config}
+    ${out} =    Run task    cluster/clone-module
+    ...    {"module":"${module_id}","node":${module_node},"replace":false}
+    Set Suite Variable    ${clone_id}    ${out}[module_id]
+    Set Suite Variable    ${clone_uuid}    ${out}[module_uuid]
+    Should Not Be Equal    ${clone_id}    ${module_id}
+    Should Not Be Equal    ${clone_uuid}    ${module_uuid}
+
+Check if the clone is like its source
+    [Setup]    The clone is made
+    Instance is like its source    ${clone_id}    after-backup
+    Services are active    ${clone_id}
+
+Check if the source is left as it was after the clone
+    [Setup]    The clone is made
+    # The copy stops the source for a while
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
+    Source is left as it was    ${clone_id}
+
+Move the clone
+    [Setup]    The clone is made
+    ${out} =    Run task    cluster/clone-module
+    ...    {"module":"${clone_id}","node":${module_node},"replace":true}
+    Should Not Be Equal    ${out}[module_id]    ${clone_id}
+    Should Be Equal    ${out}[module_uuid]    ${clone_uuid}
+    ${rc} =    Execute Command    runagent -m ${clone_id} true
+    ...    return_rc=True    return_stdout=False
+    Should Not Be Equal As Integers    ${rc}    0    ${clone_id} must be gone after a replace
+    Instance is like its source    ${out}[module_id]    after-backup
+    Services are active    ${out}[module_id]
+
+Remove the clone
+    Remove the instances added since    ${instances_before_clone}
 
 Restore syncthing in place
     ${out} =    Run task    cluster/restore-module
