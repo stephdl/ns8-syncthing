@@ -978,6 +978,11 @@ export default {
   flex: 1 1 14rem;
 }
 
+// The row has the margin: the one of the library would push the button below the field
+.host-row .host-field.cv-text-input {
+  margin-bottom: 0;
+}
+
 .page-subtitle {
   margin-top: $spacing-03;
   max-width: 48rem;
