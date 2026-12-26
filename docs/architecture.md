@@ -188,7 +188,7 @@ of one device: see [Backup and restore](#backup-and-restore) for the effects.
 | `create-module` | Creates the API key, generates the device keys and a random admin password, opens the sync ports. |
 | `configure-module` | Validates, saves the environment, sets the route, binds the user domain, starts the services, runs the apply script. |
 | `get-configuration` | Returns the settings, the sync ports, the route state and the user domains. |
-| `get-sync-status` | Returns the device ID, the Syncthing version, the folder and device counts. |
+| `get-sync-status` | Returns the device ID, the Syncthing version, the folder and device counts, and the sync health. |
 | `restore-module` | Restores the settings, then configures. |
 | `clone-module` | Copies the source, then configures. |
 | `destroy-module` | Closes the sync ports and releases the user domain. |
@@ -196,6 +196,28 @@ of one device: see [Backup and restore](#backup-and-restore) for the effects.
 `events/user-domain-changed` runs the apply script when the instance uses the changed domain
 and runs. `update-module.d/20restart` restarts the services, removes old anonymous volumes and
 runs the apply script. A failure of the apply script there is logged, not fatal.
+
+### Sync health
+
+`get-sync-status` adds these fields, computed by `pypkg/syncthing_health.py`. A field is `null`
+when it is unknown, never `0` by mistake. When Syncthing is stopped, `running` is `false` and all
+of them are `null`. A source that fails makes only its own fields `null`. The action returns and
+logs no folder or device name, path, address or error text for them.
+
+| Field | Source | Meaning |
+| --- | --- | --- |
+| `folder_states` | `/rest/db/status` of each folder | Folders `up_to_date`, `incomplete`, `error` and `paused`. The sum is `folders`. |
+| `data` | same calls | Local `files` and `bytes`, summed. A paused folder is not counted. |
+| `folders_outside_data` | `/rest/config` | Folders whose path is not under `/var/syncthing/data`. |
+| `disk` | `df` in the container | `free` and `size` of the data volume, in bytes. |
+| `devices_never_connected` | `/rest/stats/device` | Other devices never seen. Paused devices are not counted. |
+| `last_device_seen` | `/rest/stats/device` | UTC date of the most recent device, `""` when none was ever seen. |
+| `pending_devices` | `/rest/cluster/pending/devices` | Unknown devices that ask to connect. |
+| `pending_folders` | `/rest/cluster/pending/folders` | Offered folders, each counted once. |
+| `listening` | `/rest/system/status` | A TCP or QUIC listener has no error. A relay does not count. |
+
+One folder is in one state, in this order: paused, error, incomplete, up to date. The folder calls
+stop after 10 seconds in total: `folder_states` and `data` are then `null`.
 
 ## Versions
 
