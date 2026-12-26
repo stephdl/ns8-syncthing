@@ -466,7 +466,7 @@ export default {
       return !this.isAdminPasswordSet || this.isChangePassword;
     },
     isRouteMissing() {
-      // a first configuration has no route yet: only a saved host without route means a clone
+      // a first configuration has no route yet: only a saved host without route needs the warning
       return (
         !this.loading.getConfiguration &&
         this.configuredHost &&

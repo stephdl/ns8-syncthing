@@ -57,7 +57,7 @@
     "instance_configuration": "Configure Syncthing",
     "domain_already_used_in_traefik": "Domain already used in traefik",
     "no_route_title": "This instance has no web address",
-    "no_route_description": "This instance is a clone: it has the same device ID as its source and is not started. Stop the source instance first, then set a new host name and save to start this one.",
+    "no_route_description": "Save the settings again.",
     "one_device_description": "Everyone who logs in to this instance sees and manages all its folders and devices. Install another instance for each person or team that needs its own folders.",
     "authentication": "Login to the web interface",
     "auth_mode_local": "Local admin account",

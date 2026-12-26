@@ -57,7 +57,7 @@
     "instance_configuration": "Konfiguratu Syncthing",
     "domain_already_used_in_traefik": "Domeinua dagoeneko erabiltzen da traefik-en",
     "no_route_title": "Instantzia honek ez du web helbiderik",
-    "no_route_description": "Instantzia hau klon bat da: jatorriaren gailu ID bera du eta ez dago abiarazita. Gelditu lehenengo jatorrizko instantzia, gero ezarri ostalari-izen berri bat eta gorde hau abiarazteko.",
+    "no_route_description": "Gorde ezarpenak berriro.",
     "one_device_description": "Instantzia honetan saioa hasten duen orok bere karpeta eta gailu guztiak ikusten eta kudeatzen ditu. Instalatu beste instantzia bat karpeta propioak behar dituen pertsona edo talde bakoitzarentzat.",
     "authentication": "Web interfazeko saio-hasiera",
     "auth_mode_local": "Admin kontu lokala",

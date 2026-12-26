@@ -57,7 +57,7 @@
     "instance_configuration": "Syncthing konfigurieren",
     "domain_already_used_in_traefik": "Domain wird bereits in traefik verwendet",
     "no_route_title": "Diese Instanz hat keine Webadresse",
-    "no_route_description": "Diese Instanz ist ein Klon: Sie hat dieselbe Geräte-ID wie ihre Quelle und ist nicht gestartet. Stoppen Sie zuerst die Quellinstanz, legen Sie dann einen neuen Hostnamen fest und speichern Sie, um diese zu starten.",
+    "no_route_description": "Speichern Sie die Einstellungen erneut.",
     "one_device_description": "Alle, die sich an dieser Instanz anmelden, sehen und verwalten alle ihre Ordner und Geräte. Installieren Sie für jede Person oder jedes Team mit eigenen Ordnern eine weitere Instanz.",
     "authentication": "Anmeldung an der Weboberfläche",
     "auth_mode_local": "Lokales Admin-Konto",
