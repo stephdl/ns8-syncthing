@@ -9,20 +9,10 @@ import os
 import sys
 import json
 import agent
-from agent.ldapproxy import Ldapproxy
 import syncthing_module as sm
 
 request = json.load(sys.stdin)
-renv = request["environment"]
 
-configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data={
-    "host": renv["TRAEFIK_HOST"],
-    # Never request a certificate during a restore: the admin enables it again in Settings
-    "lets_encrypt": False,
-    "global_discovery": renv.get("GLOBAL_DISCOVERY", "True") == "True",
-    "relays": renv.get("RELAYS_ENABLED", "True") == "True",
-    "backup_data": renv.get("BACKUP_DATA", "True") == "True",
-    # The running source of this backup has the host name too: that is not a conflict
-    "replace": bool(request.get("replace")) or sm.source_has_host(renv.get("MODULE_UUID"), renv["TRAEFIK_HOST"]),
-} | sm.copied_login(renv, Ldapproxy().get_domains_list()))
+configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module",
+                                   data=sm.copy_settings(request["environment"]))
 agent.assert_exp(configure_retval["exit_code"] == 0, "The configure-module subtask failed!")

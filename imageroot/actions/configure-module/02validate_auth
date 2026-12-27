@@ -15,6 +15,9 @@ import syncthing_module as sm
 agent.set_weight(os.path.basename(__file__), 0)
 
 data = json.load(sys.stdin)
+# A copy keeps the login of its source: syncthing-apply-config closes it when it cannot work yet
+if data.get("copy") is True:
+    sys.exit(0)
 
 
 def fail(parameter, value, error):
@@ -29,9 +32,7 @@ if password and not sm.password_is_strong(password):
 
 if data["auth_mode"] == "local":
     # A password still pending in secrets/ is applied at the next Syncthing start
-    # A copy without a known password stays closed until the admin sets one in Settings
     if (not password
-            and not data.get("allow_missing_admin_password")
             and os.getenv("ADMIN_PASSWORD_SET") != "True"
             and not os.path.exists(sm.ADMIN_PASSWORD_FILE)):
         fail("admin_password", "", "admin_password_required")

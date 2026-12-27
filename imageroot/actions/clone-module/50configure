@@ -6,25 +6,9 @@
 #
 
 import os
-import sys
-import json
 import agent
-from agent.ldapproxy import Ldapproxy
 import syncthing_module as sm
 
-request = json.load(sys.stdin)
-# The core copies only the missing variables: the UUID of the source is only in this file
-source_uuid = agent.read_envfile("environment.clone-module").get("MODULE_UUID")
-
-data = {
-    "host": os.environ["TRAEFIK_HOST"],
-    "lets_encrypt": False,
-    "global_discovery": os.environ.get("GLOBAL_DISCOVERY", "True") == "True",
-    "relays": os.environ.get("RELAYS_ENABLED", "True") == "True",
-    "backup_data": os.environ.get("BACKUP_DATA", "True") == "True",
-    # The running source of this clone has the host name too: that is not a conflict
-    "replace": bool(request.get("replace")) or sm.source_has_host(source_uuid, os.environ["TRAEFIK_HOST"]),
-} | sm.copied_login(os.environ, Ldapproxy().get_domains_list())
-
-configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module", data=data)
+configure_retval = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module",
+                                   data=sm.copy_settings(os.environ))
 agent.assert_exp(configure_retval["exit_code"] == 0, "The configure-module subtask failed!")

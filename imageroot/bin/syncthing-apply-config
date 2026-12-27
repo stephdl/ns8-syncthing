@@ -7,7 +7,9 @@
 
 # Push the NS8 settings into the running Syncthing. Safe to run again at any time.
 # Order: network options, local admin, then LDAP. A failure never leaves the GUI without login.
+# With --no-check, for a copy or a domain event, the directory can be away: it is not a failure.
 
+import argparse
 import os
 import re
 import sys
@@ -69,42 +71,47 @@ def apply_admin_password():
     return True
 
 
-def apply_auth(admin_password_set):
+def write_ldap(gui, wanted):
+    """Write these LDAP fields and the ldap mode. Restart Syncthing when a field changed."""
+    current = sm.request("GET", "/rest/config/ldap")
+    restart_needed = any(current.get(k) != v for k, v in wanted.items())
+    if restart_needed:
+        sm.request("PATCH", "/rest/config/ldap", wanted | {"transport": "nontls", "insecureSkipVerify": False})
+    if gui.get("authMode") != "ldap":
+        sm.request("PATCH", "/rest/config/gui", {"authMode": "ldap"})
+    if restart_needed:
+        # The GUI reads the LDAP section only when it starts: without a restart it keeps the old directory
+        log("Restarting Syncthing to load the new LDAP settings")
+        sm.restart()
+
+
+def apply_auth(admin_password_set, check=True):
     auth_mode = os.getenv("AUTH_MODE", "local")
     gui = sm.request("GET", "/rest/config/gui")
     if auth_mode == "ldap":
         user_domain = os.getenv("USER_DOMAIN", "")
         group = os.getenv("ALLOWED_GROUP", "")
         domain_conf = Ldapproxy().get_domain(user_domain) if user_domain else None
+        if not check and (not domain_conf or not group):
+            # The copied login can still let in admin or the members of another domain.
+            # Only the address changes: the filter is needed when the domain comes back.
+            write_ldap(gui, {"address": sm.CLOSED_ADDRESS})
+            log(f"User domain {user_domain or '(none)'} or group {group or '(none)'} not available, "
+                "the GUI stays closed until the domain comes back", agent.SD_WARNING)
+            return True
         if not domain_conf or not group:
             # Keep the current login rules: the GUI must never open without a password
             log(f"User domain {user_domain or '(none)'} or group {group or '(none)'} not available, "
                 f"login rules left as they are ({gui.get('authMode')})", agent.SD_WARNING)
             return False
+        current = None if check else sm.request("GET", "/rest/config/ldap")
         # Resolve the group before touching anything: a directory outage keeps the previous rules
         try:
-            ldap = sm.ldap_settings(domain_conf, group)
+            ldap = sm.ldap_settings(domain_conf, group, current)
         except Exception as ex:
             log(f"Cannot read group {group} from {user_domain}: {ex}. Login rules left as they are", agent.SD_ERR)
             return False
-        wanted = {
-            "address": ldap["address"],
-            "bindDN": ldap["bindDN"],
-            "searchBaseDN": ldap["searchBaseDN"],
-            "searchFilter": ldap["searchFilter"],
-        }
-        current = sm.request("GET", "/rest/config/ldap")
-        if any(current.get(k) != v for k, v in wanted.items()):
-            sm.request("PATCH", "/rest/config/ldap", wanted | {"transport": "nontls", "insecureSkipVerify": False})
-            # The GUI reads the LDAP section only when it starts: without a restart it keeps the old directory
-            restart_needed = True
-        else:
-            restart_needed = False
-        if gui.get("authMode") != "ldap":
-            sm.request("PATCH", "/rest/config/gui", {"authMode": "ldap"})
-        if restart_needed:
-            log("Restarting Syncthing to load the new LDAP settings")
-            sm.restart()
+        write_ldap(gui, ldap)
         log(f"LDAP login enabled for group {group} of {user_domain}")
         return True
     if not admin_password_set:
@@ -126,10 +133,14 @@ def apply_auth(admin_password_set):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Push the NS8 settings into the running Syncthing")
+    parser.add_argument("--no-check", action="store_true",
+                        help="accept a directory or a group that is away, and close the login when the domain is missing")
+    args = parser.parse_args()
     sm.wait_ready()
     apply_options()
     admin_password_set = apply_admin_password()
-    ok = apply_auth(admin_password_set)
+    ok = apply_auth(admin_password_set, check=not args.no_check)
     restart = sm.request("GET", "/rest/config/restart-required")
     if restart and restart.get("requiresRestart"):
         log("Syncthing asks for a restart to apply the settings")

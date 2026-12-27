@@ -13,12 +13,14 @@ import agent
 agent.set_weight(os.path.basename(__file__), 0)
 
 data = json.load(sys.stdin)
+# A copy keeps the host name of its source, even when another route has it
+if data.get("copy") is True:
+    sys.exit(0)
+
 host = data["host"]
-# A host already routed to this instance is not a conflict, nor the host of the source instance in a
-# clone, a move or a restore. An instance without a route, like a clone stopped by an older version,
-# gets the check.
-if (not data.get("replace")
-        and agent.get_route(os.environ["MODULE_ID"]).get("host") != host
+# A host already routed to this instance is not a conflict. An instance without a route, like a clone
+# stopped by an older version, gets the check.
+if (agent.get_route(os.environ["MODULE_ID"]).get("host") != host
         and agent.http_route_in_use(domain=host)):
     agent.set_status("validation-failed")
     json.dump([{"field": "host", "parameter": "host", "value": host, "error": "domain_already_used_in_traefik"}], fp=sys.stdout)
