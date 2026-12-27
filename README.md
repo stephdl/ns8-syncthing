@@ -76,6 +76,8 @@ one.
 - A web session expires after 7 days without use. Each request renews it, so a session in use
   outlives the removal of the user from the group. A restart does not end it.
 - Restore, clone and move turn Let's Encrypt off. Enable it again in Settings.
+- Restore, clone and move keep the domain login, even when the user domain does not exist. Nobody can
+  log in until the domain comes back, or until you choose the local login in Settings.
 - A clone, or a restore next to its running source, gives two instances with one device ID, which
   can disturb the sync, and one web address, which can open either one. Keep one and remove the
   other.
@@ -88,8 +90,9 @@ logins, the sync, the backup, the restore, the clone and the move.
 The [Test module](.github/workflows/test-module.yml) workflow runs them on a QEMU node after
 each image publication.
 
-The unit tests in [tests/unit/](tests/unit/) cover the LDAP group filter, the backup exclude list,
-the password rules, the rules of the Settings page and of its host name lock, the translation
-keys, and the services state and the warnings of the Status page. Run them with `tests/unit/run.sh`: only podman is needed. `tests/unit/run.sh ui` runs
-the tests of the browser code only. The
+The unit tests in [tests/unit/](tests/unit/) cover the LDAP group filter, the login of a copy, the
+domain events, the checks of the settings, the backup exclude list, the password rules, the rules
+of the Settings page and of its host name lock, the translation keys, and the services state and
+the warnings of the Status page. Run them with `tests/unit/run.sh`: only podman is needed.
+`tests/unit/run.sh ui` runs the tests of the browser code only. The
 [Publish images](.github/workflows/publish-images.yml) workflow runs them before the image build.

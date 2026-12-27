@@ -265,24 +265,33 @@ expires 7 days after its last use.
 With the files in the backup, the folders come back full. Without them, the folders come back
 empty and fill again from the other devices. Files that only existed on this node are lost.
 
-If the user domain of the instance does not exist on the target cluster, the login switches to
-the local `admin` account. A known admin password is kept. If none was ever set, nobody can log
-in: choose a password in Settings.
+The copy keeps the login of its source, even when the user domain does not exist on the cluster.
+Syncthing runs and syncs, but nobody can log in to the web interface, not even `admin`. The login
+opens by itself when the domain comes back. To log in before that, switch to the local `admin`
+account in Settings.
 
-An instance restored, moved or cloned by version 0.0.5 or older says that its password is set,
-even when nobody knows it. The module cannot tell it from a known password. Turn on **Change the
-admin password** in Settings and save a new one. A backup made by such a version has the same
-limit, since a restore installs that version.
+On Active Directory, the login can stay closed when the allowed group is created after the domain,
+outside `CN=Users`. Save the settings again to open it.
 
-You can restore next to the running source, without replacing it. The copy has the same host
-name, login and device ID. Two devices with one ID can disturb the sync, and the web address can
-open either one. Choose the one to keep and remove the other.
+A local login with no known admin password stays closed: choose a password in Settings. An instance
+restored, moved or cloned by version 0.0.5 or older says that its password is set, even when nobody
+knows it. The module cannot tell it from a known password. Turn on **Change the admin password** in
+Settings and save a new one.
 
-The restore is refused when another application uses the host name. Remove the stopped instance
-it leaves.
+You can restore next to the running source, without replacing it. Both have the same host name,
+login and device ID. Two devices with one ID can disturb the sync, and the web address can open
+either one. Choose the one to keep and remove the other.
 
-A backup made with version 0.0.5 or older cannot be restored next to its source on the same
-node.
+The restore also works when another application uses the host name. The web address can then open
+either one, so change the host name of one of them.
+
+Let's Encrypt works per host name. When two routes have the same host name, turning Let's Encrypt
+off on one turns it off on both.
+
+A restore installs the version that made the backup. A backup made with version 0.0.5 or older still
+has the old checks. Without replacing the source, it cannot be restored on a node where the source or
+another application uses the host name. With a missing user domain, it switches the login to the
+local `admin` account.
 
 ### Clone
 
@@ -290,20 +299,15 @@ A clone is a copy of its source: same host name, login, device ID and files. It 
 and the source keeps running. Two devices with one ID can disturb the sync, and the web address
 can open either one. Choose the one to keep and remove the other.
 
-The clone is refused when another application uses the host name. Remove the stopped instance it
-leaves.
-
-If the user domain does not exist, the login switches to the local `admin` account, as for a
-[restore](#restore). If no admin password was ever set, nobody can log in to the clone: choose a
-password in its Settings.
+A missing user domain or a host name used by another application does not stop the clone. The effects
+are the same as for a [restore](#restore).
 
 ### Move
 
 A move keeps the host name, the login, the device ID and the files, then removes the source.
 
-If the user domain does not exist, the login switches to the local `admin` account, as for a
-[restore](#restore). If no admin password was ever set, nobody can log in: choose a password in
-Settings.
+A missing user domain or a host name used by another application does not stop the move. The effects
+are the same as for a [restore](#restore).
 
 ## Uninstall
 

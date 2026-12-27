@@ -87,8 +87,9 @@ sequenceDiagram
 ```
 
 `bin/syncthing-apply-config` is idempotent. It runs from `configure-module`, from
-`update-module.d/20restart` and from the `user-domain-changed` event. It talks to the REST API
-from the node, with the API key, on `127.0.0.1:TCP_PORT`.
+`update-module.d/20restart` and from the [domain events](#domain-events). It talks to the REST API
+from the node, with the API key, on `127.0.0.1:TCP_PORT`. `configure-module` and the events run it
+under a lock, `state/apply-config.lock`, so two runs never mix.
 
 Order and rules:
 
@@ -105,6 +106,25 @@ Order and rules:
 3. Login mode: the group is resolved before any change. If the directory does not answer, or
    `AUTH_MODE=ldap` has no domain or group, the previous login rules stay and the script exits
    1. From `configure-module` that fails the task, after the environment is saved.
+
+A copy and a domain event run the script with `--no-check`. The directory is then never a reason
+to fail:
+
+| Caller | Domain missing | Directory down or group missing |
+| --- | --- | --- |
+| Settings, module update, by hand | Login rules left, exit 1 | Login rules left, exit 1 |
+| Restore, clone, move | Login closed, exit 0 | LDAP settings written, exit 0 |
+| Domain event | Script not run, login rules left | LDAP settings written, exit 0 |
+
+To close the login, the script sets the LDAP address to `127.0.0.1:1`, where nothing listens in the
+pod, and the `ldap` mode. Syncthing refuses a login when the connection fails. The `admin` password
+and the LDAP filter do not change.
+
+With `--no-check`, OpenLDAP needs no lookup: the settings only need the group name. Active Directory
+needs the DN of the group. The script tries for about 30 seconds. If the directory still does not
+answer, a filter in use for the same base DN stays as it is. When the login is closed, or when the
+directory does not have the group, the script keeps the DN of the current filter if its `CN` is the
+group name. Else it uses `CN=<group>,CN=Users,<base>`.
 
 Syncthing reads its LDAP section only when the GUI server starts. A change of that section
 alone does not restart it, so the script calls `POST /rest/system/restart`, once, then waits
@@ -160,20 +180,23 @@ runs before each backup and rewrites `etc/state-exclude.conf`:
 again each time.
 
 `restore-module/06copyenv` copies the settings. `50configure` calls `configure-module` with
-`lets_encrypt` off. A missing user domain switches the login to the local account.
+`lets_encrypt` off and `copy` on. `sm.copy_settings` builds this input for a restore, a clone and a
+move.
 
-When the login ends up local and `ADMIN_PASSWORD_SET` is not `True`, `50configure` also sends
-`allow_missing_admin_password`. `configure-module` then accepts the local login without a
-password, and `syncthing-apply-config` closes it. `get-configuration` returns
-`admin_password_set: false`, so Settings asks for a password. Settings never sends this field: a
-save without a password is still refused. `sm.copied_login` holds this rule for a restore, a clone
-and a move.
+With `copy`, `configure-module` keeps the settings of the source and checks nothing: not the host
+name, the user domain, the group or the admin password. A failed link to the user domain is not an
+error, and `syncthing-apply-config` runs with `--no-check`. Settings never sends `copy`, so a save
+gets every check.
 
-`50configure` skips the host name check when the source, found by its `MODULE_UUID`, has the
-route on this node. A host name used by another application is still refused. Both copies then
-share one device ID, which can disturb the sync, and one web address, which can open either one.
-Each copy has its own sync ports and its own route. Turning Let's Encrypt off on one turns it off
-on both.
+- User domain missing: `AUTH_MODE`, `USER_DOMAIN` and `ALLOWED_GROUP` stay, and the login is closed
+  until a [domain event](#domain-events) opens it.
+- Local login with no known admin password: the login is closed. `get-configuration` returns
+  `admin_password_set: false`, so Settings asks for a password.
+- Host name used by another route: the copy gets its own route with the same host name. Traefik can
+  answer with either one. Turning Let's Encrypt off on one turns it off on both.
+
+A copy and its source share one device ID, which can disturb the sync. Each one has its own sync
+ports.
 
 ## Clone
 
@@ -186,11 +209,10 @@ flowchart TD
     R -- "no" --> K["the source keeps running"]
 ```
 
-`50configure` finds the source by the `MODULE_UUID` in `environment.clone-module`, and skips the
-host name check when the source has the route on this node. A clone and its source are two copies
-of one device: see [Backup and restore](#backup-and-restore) for the effects.
+`50configure` sends the same input as a restore, with `copy` on. A clone and its source are two
+copies of one device: see [Backup and restore](#backup-and-restore) for the effects.
 
-The login follows the same rule as a restore. A clone and a move also copy a pending
+A clone and a move also copy a pending
 `state/secrets/admin_password`: it is applied, and `ADMIN_PASSWORD_SET` becomes `True`.
 
 A web session open on the source stays valid on a clone or a moved instance, but not after a
@@ -209,9 +231,23 @@ restore: the core copies the whole configuration volume, sessions included, whil
 | `clone-module` | Copies the source, then configures. |
 | `destroy-module` | Closes the sync ports and releases the user domain. |
 
-`events/user-domain-changed` runs the apply script when the instance uses the changed domain
-and runs. `update-module.d/20restart` restarts the services, removes old anonymous volumes and
-runs the apply script. A failure of the apply script there is logged, not fatal.
+`update-module.d/20restart` restarts the services, removes old anonymous volumes and runs the
+apply script. A failure of the apply script there is logged, not fatal.
+
+### Domain events
+
+One handler serves `user-domain-changed` and `service-ldap-changed`. The second one is needed for an
+internal domain that is removed, then created again: ldapproxy keeps the port of the removed domain,
+so it does not send `user-domain-changed`.
+
+The handler acts only when the instance uses the domain of the event and the domain exists:
+
+1. It links the instance to the domain again when `cluster/module_domains` has no such link, even
+   when the instance is stopped.
+2. It runs the apply script with `--no-check` when the instance runs.
+
+A removed domain changes nothing: the login rules stay, and logins fail. No event tells that a group
+was created, so the handler does not check the group.
 
 ### Sync health
 
