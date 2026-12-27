@@ -36,7 +36,8 @@ Open the module page
 
 Open the configured Settings page
     Open the module page    settings    Settings
-    # The host field fills when the configuration has loaded
+    # The host field shows once the devices are counted, and fills with the configuration
+    Wait For Elements State    iframe >>> ${HOST_FIELD}    visible    timeout=30s
     Get Property    iframe >>> ${HOST_FIELD}    value    ==    ${TEST_HOST}
 
 Unlock the host name
@@ -88,6 +89,90 @@ Check the Save bar at both ends of the page
     Scroll the module page to    end
     Save bar should be inside the window    ${height}
     Element should end above the Save bar    .settings-section >> nth=3
+
+Hold the answers of the page
+    # The core gives each task result as an event of its root: keep these two until a release
+    Evaluate JavaScript    ${None}
+    ...    () => {
+    ...    const root = window.core.$root;
+    ...    const emit = root.$emit;
+    ...    const answers = { held: { "get-configuration": [], "get-sync-status": [] }, outcome: {} };
+    ...    root.heldAnswers = answers;
+    ...    root.$emit = function (name, ...args) {
+    ...    const found = /^(get-configuration|get-sync-status)-(completed|aborted)-/.exec(name);
+    ...    if (!found) return emit.call(this, name, ...args);
+    ...    const [prefix, action, received] = found;
+    ...    const [context, result] = received === "completed" ? args : [args[1], args[0]];
+    ...    const deliver = (outcome) => emit.call(
+    ...    this,
+    ...    name.replace(prefix, action + "-" + outcome + "-"),
+    ...    ...(outcome === "completed" ? [context, result] : [result, context]),
+    ...    );
+    ...    if (answers.outcome[action]) deliver(answers.outcome[action]);
+    ...    else answers.held[action].push(deliver);
+    ...    return this;
+    ...    };
+    ...    }
+
+Release the answer
+    [Arguments]    ${action}    ${outcome}
+    Wait For Function    () => window.core.$root.heldAnswers.held["${action}"].length > 0
+    ...    timeout=30s    message=No answer of ${action} is held
+    ${release} =    Create List    ${action}    ${outcome}
+    Evaluate JavaScript    ${None}
+    ...    ([action, outcome]) => {
+    ...    const answers = window.core.$root.heldAnswers;
+    ...    answers.outcome[action] = outcome;
+    ...    answers.held[action].splice(0).forEach((deliver) => deliver(outcome));
+    ...    }
+    ...    arg=${release}
+
+Record the states of the host field
+    Evaluate JavaScript    iframe >>> .settings-section >> nth=0
+    ...    (section) => {
+    ...    const view = section.ownerDocument.defaultView;
+    ...    const state = () => {
+    ...    const row = section.querySelector(".host-row");
+    ...    const input = row && row.querySelector("input");
+    ...    const button = row && row.querySelector("button");
+    ...    if (row && row.querySelector(".host-skeleton")) return input || button ? "other" : "skeleton";
+    ...    if (button || (input && input.disabled)) return "locked";
+    ...    return input ? "free" : "other";
+    ...    };
+    ...    view.hostStates = [state()];
+    ...    new view.MutationObserver(() => {
+    ...    const now = state();
+    ...    if (now !== view.hostStates[view.hostStates.length - 1]) view.hostStates.push(now);
+    ...    }).observe(section, { subtree: true, childList: true, attributes: true });
+    ...    }
+
+States of the host field should be
+    [Arguments]    @{expected}
+    ${states} =    Evaluate JavaScript    iframe >>> .settings-section >> nth=0
+    ...    (section) => section.ownerDocument.defaultView.hostStates
+    Should Be Equal    ${states}    ${expected}
+
+Top of the element under the host field
+    ${top} =    Get BoundingBox    iframe >>> .host-row + *    y
+    RETURN    ${top}
+
+Element under the host field should be at
+    [Arguments]    ${top}
+    ${now} =    Top of the element under the host field
+    Should Be True    abs(${now} - ${top}) <= 1    top with the skeleton: ${top}, then: ${now}
+
+Open the Settings page with the count held
+    ${config} =    Get configuration
+    Hold the answers of the page
+    Open the module page    settings    Settings
+    Wait For Elements State    iframe >>> .host-row .host-skeleton    visible
+    Record the states of the host field
+    Release the answer    get-configuration    completed
+    # This text shows that the configuration is applied: only the count is left
+    Wait For Elements State    iframe >>> text="Address to use: tcp://${TEST_HOST}:${config}[sync_tcp_port]"    visible
+    Wait For Elements State    iframe >>> .host-row .host-skeleton    visible
+    Get Element Count    iframe >>> ${HOST_FIELD}    ==    0
+    Get Element Count    iframe >>> .host-row >> button    ==    0
 
 *** Test Cases ***
 Check the pages of the module and take screenshots
@@ -218,6 +303,28 @@ Check the lock of the host name
     Press Keys    iframe >>> ${UNLOCK_BUTTON}    Enter
     Host field should have the focus
 
+Check the loading of a locked host name
+    [Tags]    ui
+    [Teardown]    Close Browser
+    Open cluster-admin in a browser
+    Open the Settings page with the count held
+    ${top} =    Top of the element under the host field
+    Release the answer    get-sync-status    completed
+    Host name should be locked
+    States of the host field should be    skeleton    locked
+    Element under the host field should be at    ${top}
+
+Check a failed count of the devices
+    [Tags]    ui
+    [Teardown]    Close Browser
+    Open cluster-admin in a browser
+    Open the Settings page with the count held
+    Release the answer    get-sync-status    aborted
+    Host name should be locked
+    States of the host field should be    skeleton    locked
+    Unlock the host name
+    Host field should have the focus
+
 Check the lock of the host name when syncthing is stopped
     [Tags]    ui
     [Teardown]    Run Keywords    Start syncthing again    AND    Close Browser
@@ -256,7 +363,12 @@ Check the host name without a known device
     Length Should Be    ${known}    1
     Instance API    DELETE    /rest/config/devices/${known}[0]
     Open cluster-admin in a browser
-    Open the configured Settings page
+    Open the Settings page with the count held
+    ${top} =    Top of the element under the host field
+    Release the answer    get-sync-status    completed
     Wait For Elements State    iframe >>> ${HOST_FIELD}    enabled
+    States of the host field should be    skeleton    free
+    Element under the host field should be at    ${top}
+    Get Property    iframe >>> ${HOST_FIELD}    value    ==    ${TEST_HOST}
     Wait For Elements State    iframe >>> ${UNLOCK_BUTTON}    detached
     Get Element Count    iframe >>> ${HOST_WARNING}    ==    0

@@ -35,6 +35,32 @@ for (const [name, saved, status, isUnlocked, expected] of [
   });
 }
 
+for (const [
+  name,
+  saved,
+  status,
+  isUnlocked,
+  isReading,
+  isCounting,
+  expected,
+] of [
+  ["read without saved host", "", null, false, true, false, "loading"],
+  ["read with saved host", host, null, false, true, false, "loading"],
+  ["read with an old answer", host, running(0), false, true, false, "loading"],
+  ["count running", host, null, false, false, true, "loading"],
+  ["host refused during count", host, null, true, false, true, "unlocked"],
+  ["count without answer", host, null, false, false, false, "locked"],
+  ["count of 0 devices", host, running(0), false, false, false, "free"],
+  ["count of 1 device", host, running(1), false, false, false, "locked"],
+]) {
+  test(`host state: ${name}`, () => {
+    assert.equal(
+      hostState(saved, status, isUnlocked, isReading, isCounting),
+      expected
+    );
+  });
+}
+
 test("known devices", () => {
   assert.equal(knownDevices(running(0)), 0);
   assert.equal(knownDevices(running(2)), 2);
