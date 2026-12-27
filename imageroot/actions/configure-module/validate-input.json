@@ -83,13 +83,9 @@
             "type": "boolean",
             "description": "Include the synchronized files in the cluster backup"
         },
-        "replace": {
+        "copy": {
             "type": "boolean",
-            "description": "Set by restore, clone and move: the host name belongs to the source instance"
-        },
-        "allow_missing_admin_password": {
-            "type": "boolean",
-            "description": "Set by restore, clone and move: accept the local login without a known admin password, nobody can log in until one is set"
+            "description": "Set by restore, clone and move only: keep the settings of the source without any check"
         }
     },
     "if": {

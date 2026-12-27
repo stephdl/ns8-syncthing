@@ -20,9 +20,9 @@ Configure local login
     ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"local",${password_field}"user_domain":"","allowed_group":"","global_discovery":false,"relays":false,"backup_data":${backup_data}}
 
 Configure domain login
-    [Arguments]    ${group}=g1    ${instance}=${module_id}
+    [Arguments]    ${group}=g1    ${instance}=${module_id}    ${domain}=${user_domain}
     Run task    module/${instance}/configure-module
-    ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"ldap","user_domain":"${user_domain}","allowed_group":"${group}","global_discovery":false,"relays":false,"backup_data":true}
+    ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"ldap","user_domain":"${domain}","allowed_group":"${group}","global_discovery":false,"relays":false,"backup_data":true}
 
 Get configuration
     [Arguments]    ${instance}=${module_id}

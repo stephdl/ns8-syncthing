@@ -28,6 +28,10 @@ STATE_EXCLUDE_ALWAYS = [
     "volumes/syncthing-config/syncthing.lock",
 ]
 DATA_EXCLUDE = "volumes/syncthing-data/*"
+# The matching rule of Active Directory that follows nested groups
+AD_NESTED = "1.2.840.113556.1.4.1941"
+# Nothing listens there in the pod: Syncthing refuses a login when the connection fails
+CLOSED_ADDRESS = "127.0.0.1:1"
 
 
 class SyncthingError(Exception):
@@ -134,60 +138,46 @@ def write_state_exclude(backup_data, path=None):
     os.replace(tmp, path)
 
 
-def source_has_host(source_uuid, host):
-    """Tell if the instance a backup or a clone comes from has the web route of this host on this node."""
-    if not source_uuid or not host:
-        return False
-    instances = agent.redis_connect(use_replica=True).hgetall("cluster/module_uuid")
-    return any(
-        # Traefik stores the host in lower case
-        (agent.get_route(module_id).get("host") or "").lower() == host.lower()
-        for module_id, module_uuid in instances.items()
-        if module_uuid == source_uuid and module_id != os.environ["MODULE_ID"]
-    )
-
-
-def copied_login(env, domains):
-    """Return the login fields of configure-module for a restore, a clone or a move.
-
-    env has the settings of the source instance, domains are the user domains of this cluster."""
-    auth_mode = env.get("AUTH_MODE") or "local"
-    user_domain = env.get("USER_DOMAIN", "")
-    allowed_group = env.get("ALLOWED_GROUP", "")
-    if auth_mode == "ldap" and user_domain not in domains:
-        print(agent.SD_WARNING + f"User domain {user_domain} not found, login switched to the local admin account", file=sys.stderr)
-        auth_mode, user_domain, allowed_group = "local", "", ""
-    password_missing = auth_mode == "local" and env.get("ADMIN_PASSWORD_SET") != "True"
-    if password_missing:
-        print(agent.SD_WARNING + "Set a new admin password in Settings", file=sys.stderr)
+def copy_settings(env):
+    """Return the configure-module input for a restore, a clone or a move: the settings of the source, as they are."""
     return {
-        "auth_mode": auth_mode,
-        "user_domain": user_domain,
-        "allowed_group": allowed_group,
-        "allow_missing_admin_password": password_missing,
+        "host": env["TRAEFIK_HOST"],
+        # Never request a certificate for a copy: the admin enables it again in Settings
+        "lets_encrypt": False,
+        "auth_mode": env.get("AUTH_MODE") or "local",
+        "user_domain": env.get("USER_DOMAIN", ""),
+        "allowed_group": env.get("ALLOWED_GROUP", ""),
+        "global_discovery": env.get("GLOBAL_DISCOVERY", "True") == "True",
+        "relays": env.get("RELAYS_ENABLED", "True") == "True",
+        "backup_data": env.get("BACKUP_DATA", "True") == "True",
+        "copy": True,
     }
 
 
-def ldap_settings(domain_conf, group):
+def ldap_settings(domain_conf, group, current=None):
     """Build the Syncthing LDAP section for a NS8 user domain, restricted to one group.
 
-    Syncthing binds as the user, then accepts the login only when its search returns one entry."""
+    Syncthing binds as the user, then accepts the login only when its search returns one entry.
+    With current, the LDAP section Syncthing has now, a missing group or a directory that does
+    not answer is not an error."""
     port = int(domain_conf["port"])
     base_dn = domain_conf["base_dn"]
     if domain_conf["schema"] == "ad":
-        group_dn = _find_ad_group_dn(domain_conf, group)
+        if current is None:
+            search_filter = _ad_filter(_find_ad_group_dn(domain_conf, group))
+        else:
+            search_filter = _ad_filter_no_check(domain_conf, group, current)
         realm = _ad_realm(base_dn)
-        # Nested groups count too, like in the Windows tools
         return {
             "bindDN": f"%s@{realm}",
             "searchBaseDN": base_dn,
-            "searchFilter": f"(&(objectClass=user)(sAMAccountName=%s)"
-                            f"(memberOf:1.2.840.113556.1.4.1941:={ldap3.utils.conv.escape_filter_chars(group_dn)}))",
+            "searchFilter": search_filter,
             # ldapproxy listens on the node loopback, the pod reaches it as accountprovider
             "address": f"accountprovider:{port}",
         }
     group_dn = f"cn={ldap3.utils.dn.escape_rdn(group)},ou=Groups,{base_dn}"
-    _check_entry(domain_conf, group_dn, "(objectClass=posixGroup)")
+    if current is None:
+        _check_entry(domain_conf, group_dn, "(objectClass=posixGroup)")
     # NS8 OpenLDAP has no memberOf: search the group entry itself for the user
     return {
         "bindDN": f"uid=%s,ou=People,{base_dn}",
@@ -195,6 +185,12 @@ def ldap_settings(domain_conf, group):
         "searchFilter": "(&(objectClass=posixGroup)(memberUid=%s))",
         "address": f"accountprovider:{port}",
     }
+
+
+def _ad_filter(group_dn):
+    # Nested groups count too, like in the Windows tools
+    return (f"(&(objectClass=user)(sAMAccountName=%s)"
+            f"(memberOf:{AD_NESTED}:={ldap3.utils.conv.escape_filter_chars(group_dn)}))")
 
 
 def _ad_realm(base_dn):
@@ -219,6 +215,52 @@ def _find_ad_group_dn(domain_conf, group):
         return conn.entries[0].entry_dn
     finally:
         conn.unbind()
+
+
+def _ad_filter_no_check(domain_conf, group, current, timeout=30):
+    """Return the filter for the group, even when the directory is away or does not have the group."""
+    base_dn = domain_conf["base_dn"]
+    current_filter = current.get("searchFilter") or ""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            return _ad_filter(_find_ad_group_dn(domain_conf, group))
+        except SyncthingError as ex:
+            error = ex
+            break
+        except Exception as ex:
+            error = ex
+        # ldapproxy reloads after its event: the directory can be away for a moment
+        if time.monotonic() >= deadline:
+            # An outage must not replace a filter in use. An empty one would let every user in.
+            if (current.get("searchBaseDN") == base_dn and current.get("address") != CLOSED_ADDRESS
+                    and AD_NESTED in current_filter):
+                print(agent.SD_WARNING + f"Cannot read group {group}: {error}. Current filter kept", file=sys.stderr)
+                return current_filter
+            break
+        time.sleep(3)
+    group_dn = _current_ad_group_dn(current, base_dn, group) or f"CN={ldap3.utils.dn.escape_rdn(group)},CN=Users,{base_dn}"
+    print(agent.SD_WARNING + f"Cannot read group {group}: {error}. Using {group_dn}", file=sys.stderr)
+    return _ad_filter(group_dn)
+
+
+def _current_ad_group_dn(current, base_dn, group):
+    """Return the group DN of the current Syncthing filter, or None when it is for another group or domain."""
+    found = re.search(re.escape(AD_NESTED) + r":=(.*)\)\)$", current.get("searchFilter") or "")
+    if not found or current.get("searchBaseDN") != base_dn:
+        return None
+    group_dn = _unescape(found[1])
+    name = re.match(r"CN=((?:\\.|[^,\\])+),", group_dn, re.IGNORECASE)
+    if name and _unescape(name[1]).lower() == group.lower():
+        return group_dn
+    return None
+
+
+def _unescape(text):
+    """Undo the escapes of an LDAP filter or of a DN: a backslash, then two hex digits or one character."""
+    def char(found):
+        return bytes.fromhex(found[1].decode()) if found[1] else found[2]
+    return re.sub(rb"\\(?:([0-9a-fA-F]{2})|(.))", char, text.encode()).decode(errors="replace")
 
 
 def _check_entry(domain_conf, dn, lfilter):

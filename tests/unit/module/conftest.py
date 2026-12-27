@@ -3,8 +3,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
+import io
+import json
 import os
 import pathlib
+import runpy
 import socket
 import subprocess
 import sys
@@ -49,6 +52,22 @@ def sm(tmp_path, monkeypatch):
     # The secrets and the state paths of the module are relative to its state directory
     monkeypatch.chdir(tmp_path)
     return syncthing_module
+
+
+@pytest.fixture
+def run_step(sm, monkeypatch, capsys):
+    """Run a Python step of an action or an event. Return its exit code and its JSON output."""
+    def run(path, data):
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(data)))
+        capsys.readouterr()
+        try:
+            runpy.run_path(str(ROOT / "imageroot" / path), run_name="__main__")
+            code = 0
+        except SystemExit as ex:
+            code = ex.code or 0
+        out = capsys.readouterr().out
+        return code, json.loads(out) if out else None
+    return run
 
 
 @pytest.fixture

@@ -5,8 +5,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 
+import json
 import os
+import sys
 import agent
 
+data = json.load(sys.stdin)
 user_domain = os.environ["USER_DOMAIN"]
-agent.bind_user_domains([user_domain] if user_domain else [], check=True)
+# The domain of a copy may not exist yet: the event handler makes the link when it comes back
+agent.bind_user_domains([user_domain] if user_domain else [], check=data.get("copy") is not True)

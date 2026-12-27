@@ -9,18 +9,34 @@ import os
 import sys
 import json
 import agent
+from agent.ldapproxy import Ldapproxy
 
 event = json.load(sys.stdin)
 
 if os.getenv("AUTH_MODE") != "ldap":
     sys.exit(0)
 # "domain" is obsolete since core 3.16.0, newer events carry "domains"
-if os.getenv("USER_DOMAIN") not in {event.get("domain")} | set(event.get("domains", [])):
+user_domain = os.getenv("USER_DOMAIN")
+if user_domain not in {event.get("domain")} | set(event.get("domains", [])):
+    sys.exit(0)
+
+# A removed domain, or a provider away for a moment, changes nothing: the login rules stay
+if user_domain not in Ldapproxy().get_domains_list():
+    sys.exit(0)
+
+# The core drops the link with a removed domain, and a copy made without its domain has none
+if user_domain not in agent.get_bound_domain_list(agent.redis_connect(use_replica=True)):
+    if not agent.bind_user_domains([user_domain]):
+        print(agent.SD_WARNING + f"Cannot link this instance to user domain {user_domain}", file=sys.stderr)
+
+# No ldapproxy port yet: another event comes with it
+if not Ldapproxy().get_domain(user_domain):
     sys.exit(0)
 
 # A stopped instance gets its settings when the admin saves them
 if agent.run_helper("systemctl", "--user", "-q", "is-active", "syncthing-app.service").returncode != 0:
     sys.exit(0)
 
-# A removed domain keeps the LDAP rules: logins fail, the GUI never opens without a password
-agent.run_helper("runagent", "syncthing-apply-config")
+# No event tells that a group was created: the group is not checked here.
+# The lock wraps runagent, so the settings are read after the wait.
+agent.run_helper("flock", "apply-config.lock", "runagent", "syncthing-apply-config", "--no-check")

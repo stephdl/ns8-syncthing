@@ -219,6 +219,134 @@ def test_ad_connection_failure(sm, ad):
     assert ad.connections == []
 
 
+# No check: a copy or a domain event, with the LDAP section Syncthing has now
+
+@pytest.fixture
+def clock(sm, monkeypatch):
+    """A clock that only sleep moves."""
+    class Clock:
+        now = 0
+        sleeps = 0
+
+        def sleep(self, seconds):
+            self.now += seconds
+            self.sleeps += 1
+
+    fake = Clock()
+    monkeypatch.setattr(sm.time, "monotonic", lambda: fake.now)
+    monkeypatch.setattr(sm.time, "sleep", fake.sleep)
+    return fake
+
+
+def ad_section(group_dn, base_dn=AD_BASE, address="accountprovider:20001"):
+    return {
+        "address": address,
+        "searchBaseDN": base_dn,
+        "searchFilter": f"(&(objectClass=user)(sAMAccountName=%s)(memberOf:{AD_NESTED}:={group_dn}))",
+    }
+
+
+def ad_filter(group_dn):
+    return ad_section(group_dn)["searchFilter"]
+
+
+def test_no_check_openldap_makes_no_connection(sm, openldap):
+    openldap.connect_error = ldap3.core.exceptions.LDAPSocketOpenError("refused")
+    ldap = sm.ldap_settings(domain("rfc2307"), "a,b", {})
+    assert ldap["searchBaseDN"] == r"cn=a\,b,ou=Groups," + OPENLDAP_BASE
+    assert ldap["address"] == "accountprovider:20004"
+    assert openldap.connections == []
+
+
+def test_no_check_ad_group_found(sm, ad, clock):
+    # The directory wins over the current filter
+    ldap = sm.ldap_settings(domain("ad"), "Staff", ad_section("CN=Staff,OU=Old," + AD_BASE))
+    assert ldap == sm.ldap_settings(domain("ad"), "Staff")
+    assert clock.sleeps == 0
+
+
+def test_no_check_ad_answers_after_a_moment(sm, ad, clock, monkeypatch):
+    ad.connect_error = ldap3.core.exceptions.LDAPSocketOpenError("refused")
+
+    def sleep(seconds):
+        clock.sleep(seconds)
+        if clock.sleeps == 2:
+            ad.connect_error = None
+
+    monkeypatch.setattr(sm.time, "sleep", sleep)
+    ldap = sm.ldap_settings(domain("ad"), "Staff", {})
+    assert ldap["searchFilter"] == ad_filter("CN=Staff,OU=Groups," + AD_BASE)
+    assert clock.sleeps == 2
+
+
+@pytest.mark.parametrize("group, current_dn", [
+    ("Staff", "CN=Staff,OU=Groups," + AD_BASE),
+    ("staff", "cn=STAFF,OU=Groups," + AD_BASE),
+    ("Dev (A), East", r"CN=Dev \28A\29\5c, East,OU=Groups," + AD_BASE),
+])
+@pytest.mark.parametrize("address", ["accountprovider:20001", "127.0.0.1:1"], ids=["in use", "closed"])
+def test_no_check_ad_outage_keeps_the_current_group(sm, ad, clock, address, group, current_dn):
+    ad.connect_error = ldap3.core.exceptions.LDAPSocketOpenError("refused")
+    ldap = sm.ldap_settings(domain("ad"), group, ad_section(current_dn, address=address))
+    assert ldap["searchFilter"] == ad_filter(current_dn)
+    assert 25 <= clock.now <= 35
+
+
+def test_no_check_ad_outage_keeps_a_filter_in_use(sm, ad, clock):
+    # The sAMAccountName of the group is not its CN
+    current = ad_section("CN=All the staff,OU=Groups," + AD_BASE)
+    ad.connect_error = ldap3.core.exceptions.LDAPSocketOpenError("refused")
+    assert sm.ldap_settings(domain("ad"), "Staff", current) == {
+        "address": "accountprovider:20004",
+        "bindDN": "%s@ad.example.com",
+        "searchBaseDN": AD_BASE,
+        "searchFilter": current["searchFilter"],
+    }
+
+
+def test_no_check_ad_missing_group_does_not_keep_the_filter_in_use(sm, directory, clock):
+    directory.add(AD_BIND, objectClass=["user"], userPassword="s3cret", sAMAccountName="svc")
+    current = ad_section("CN=All the staff,OU=Groups," + AD_BASE)
+    ldap = sm.ldap_settings(domain("ad"), "Staff", current)
+    assert ldap["searchFilter"] == ad_filter("CN=Staff,CN=Users," + AD_BASE)
+
+
+def test_no_check_ad_outage_keeps_an_accented_group(sm, ad, clock):
+    group_dn = "CN=Équipe,OU=Groups," + AD_BASE
+    ad.add(group_dn, objectClass=["group"], sAMAccountName="Équipe")
+    good = sm.ldap_settings(domain("ad"), "Équipe")
+    ad.connect_error = ldap3.core.exceptions.LDAPSocketOpenError("refused")
+    assert sm.ldap_settings(domain("ad"), "Équipe", good) == good
+
+
+def test_no_check_ad_group_missing_keeps_the_current_group_at_once(sm, directory, clock):
+    directory.add(AD_BIND, objectClass=["user"], userPassword="s3cret", sAMAccountName="svc")
+    current = ad_section("CN=Staff,OU=Groups," + AD_BASE)
+    assert sm.ldap_settings(domain("ad"), "Staff", current)["searchFilter"] == current["searchFilter"]
+    assert clock.sleeps == 0
+
+
+@pytest.mark.parametrize("current", [
+    {},
+    {"searchBaseDN": "", "searchFilter": ""},
+    {"searchBaseDN": AD_BASE, "searchFilter": ""},
+    ad_section("CN=Other,OU=Groups," + AD_BASE, address="127.0.0.1:1"),
+    ad_section("CN=Staff2,OU=Groups," + AD_BASE, address="127.0.0.1:1"),
+    ad_section("CN=Staff,OU=Groups,DC=old,DC=org", "DC=old,DC=org"),
+    {"searchBaseDN": AD_BASE, "searchFilter": "(&(objectClass=posixGroup)(memberUid=%s))"},
+], ids=["absent", "empty", "empty filter", "closed, other name", "closed, longer name", "other domain", "other schema"])
+def test_no_check_ad_default_place(sm, ad, clock, current):
+    ad.connect_error = ldap3.core.exceptions.LDAPSocketOpenError("refused")
+    ldap = sm.ldap_settings(domain("ad"), "Staff", current)
+    assert ldap["searchFilter"] == ad_filter("CN=Staff,CN=Users," + AD_BASE)
+    assert ldap["address"] == "accountprovider:20004"
+
+
+def test_no_check_ad_default_place_escapes_the_name(sm, ad, clock):
+    ldap = sm.ldap_settings(domain("ad"), "Dev (A)*, East", {})
+    assert ldap["searchFilter"] == ad_filter(r"CN=Dev \28A\29\2a\5c, East,CN=Users," + AD_BASE)
+
+
 # The real connection factory: the fake above must not hide a login that stops checking the password
 
 class Recorder:

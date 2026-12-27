@@ -10,6 +10,11 @@ set -e
 # Redirect any output to the journal (stderr)
 exec 1>&2
 
+options=()
+if [[ "$(jq -r '.copy == true')" == "true" ]]; then
+    options+=(--no-check)
+fi
+
 # The pod hostname applies only when the pod is created
 running=$(podman pod inspect syncthing --format '{{.Hostname}}' 2>/dev/null || :)
 if [[ -n "${running}" && "${running}" != "${TRAEFIK_HOST}" ]]; then
@@ -19,4 +24,5 @@ fi
 systemctl --user enable syncthing.service
 systemctl --user start syncthing.service syncthing-app.service
 
-runagent syncthing-apply-config
+# A domain event can run the script too: runagent reads the settings once the lock is free
+flock apply-config.lock runagent syncthing-apply-config "${options[@]}"
