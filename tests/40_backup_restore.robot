@@ -135,7 +135,7 @@ Set instance environment
 
 Remove the second domain
     ${instances} =    Installed instances
-    ${providers} =    Evaluate    [i for i in $instances if i.startswith('openldap') and i not in $instances_before_clone]
+    ${providers} =    Evaluate    sorted(i for i in set($instances) - set($instances_before_clone) if i.startswith('openldap'))
     FOR    ${provider}    IN    @{providers}
         ${domain} =    Execute Command    redis-cli hget module/${provider}/srv/tcp/ldap domain
         IF    $domain.strip()
