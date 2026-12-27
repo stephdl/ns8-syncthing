@@ -52,7 +52,26 @@
                 :showCloseButton="false"
               />
               <div class="host-row mg-bottom">
+                <!-- same markup as NsTextInput, so that nothing moves when the field shows -->
+                <div
+                  v-if="hostLockState === 'loading'"
+                  class="bx--form-item host-field host-skeleton"
+                  role="status"
+                >
+                  <div>
+                    <span class="bx--label">
+                      <div>{{ $t("settings.syncthing_fqdn") }}</div>
+                    </span>
+                  </div>
+                  <div class="bx--text-input__field-wrapper">
+                    <div class="bx--skeleton bx--text-input"></div>
+                  </div>
+                  <span class="bx--visually-hidden">{{
+                    $t("common.loading")
+                  }}</span>
+                </div>
                 <NsTextInput
+                  v-else
                   :label="$t('settings.syncthing_fqdn')"
                   placeholder="sync.example.org"
                   v-model.trim="host"
@@ -411,6 +430,9 @@ import ModuleTask from "@/mixins/moduleTask";
 import { loginChanged, sortErrors } from "@/lib/settingsForm";
 import { hostState, knownDevices } from "@/lib/hostLock";
 
+// above the longest normal answer of get-sync-status, about 72 s
+const SYNC_STATUS_TIMEOUT_MS = 90000;
+
 export default {
   name: "Settings",
   mixins: [
@@ -466,6 +488,7 @@ export default {
       loading: {
         getConfiguration: false,
         configureModule: false,
+        getSyncStatus: false,
         getStatus: false,
         listDomainGroups: false,
       },
@@ -496,7 +519,9 @@ export default {
       return hostState(
         this.configuredHost,
         this.syncStatus,
-        this.isHostUnlocked
+        this.isHostUnlocked,
+        this.loading.getConfiguration,
+        this.loading.getSyncStatus
       );
     },
     knownDeviceCount() {
@@ -605,6 +630,9 @@ export default {
   created() {
     this.getConfiguration();
     this.getStatus();
+  },
+  beforeDestroy() {
+    this.dropSyncStatusCall();
   },
   beforeRouteEnter(to, from, next) {
     next((vm) => {
@@ -759,17 +787,29 @@ export default {
     // No error banner: a failed call leaves the host locked, which is the safe answer
     getSyncStatus() {
       const call = ++this.syncStatusCall;
-      const ignore = () => {};
+      this.loading.getSyncStatus = true;
+      const failed = () => this.endSyncStatusCall(call, null);
+      // the core can lose the event of a task: the skeleton must still end
+      this.syncStatusTimer = setTimeout(failed, SYNC_STATUS_TIMEOUT_MS);
       this.runModuleTask({
         action: "get-sync-status",
-        completed: (output) => {
-          if (call === this.syncStatusCall) {
-            this.syncStatus = output;
-          }
-        },
-        aborted: ignore,
-        failed: ignore,
+        completed: (output) => this.endSyncStatusCall(call, output),
+        aborted: failed,
+        failed,
       });
+    },
+    endSyncStatusCall(call, output) {
+      if (call !== this.syncStatusCall) {
+        return;
+      }
+      this.syncStatus = output;
+      this.dropSyncStatusCall();
+    },
+    // a later answer of the current call changes nothing
+    dropSyncStatusCall() {
+      clearTimeout(this.syncStatusTimer);
+      this.syncStatusCall++;
+      this.loading.getSyncStatus = false;
     },
     unlockHost() {
       this.isHostUnlocked = true;
@@ -941,7 +981,7 @@ export default {
       // the lock comes back with the new host
       this.isHostUnlocked = false;
       this.syncStatus = null;
-      this.syncStatusCall++;
+      this.dropSyncStatusCall();
       this.getConfiguration();
     },
   },
@@ -979,7 +1019,7 @@ export default {
 }
 
 // The row has the margin: the one of the library would push the button below the field
-.host-row .host-field.cv-text-input {
+.host-row .host-field.bx--form-item {
   margin-bottom: 0;
 }
 
