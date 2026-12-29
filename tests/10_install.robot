@@ -28,6 +28,12 @@ Status should have all its fields
     ${expected} =    Evaluate    sorted(['running', 'device_id', 'version', 'folders', 'devices', 'connected_devices'] + $HEALTH_FIELDS)
     Should Be Equal    ${fields}    ${expected}
 
+Update to the same image
+    ${rc} =    Execute Command
+    ...    api-cli run update-module --data '{"force":true,"module_url":"${IMAGE_URL}","instances":["${module_id}"]}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+
 Sync health is complete
     ${status} =    Get sync status
     # The folder states are null while Syncthing starts its folders
@@ -164,11 +170,30 @@ Check if the admin logs in after the update
     Login should give    admin    Wrong,Pass1    403
 
 Check if the settings still reach syncthing after the update
-    # update-module runs the apply script again: the options must stay as configured
     ${options} =    Instance API    GET    /rest/config/options
     Should Not Be True    ${options}[globalAnnounceEnabled]
     Should Not Be True    ${options}[relaysEnabled]
     Should Contain    ${options}[listenAddresses]    tcp://0.0.0.0:${sync_tcp}
+
+Check if an update writes the module settings again
+    # A value that differs from the module, like one a new release changes
+    Instance API    PATCH    /rest/config/defaults/folder    {"path":"/var/syncthing/old"}
+    Update to the same image
+    Services are active
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
+    ${defaults} =    Instance API    GET    /rest/config/defaults/folder
+    Should Be Equal    ${defaults}[path]    /var/syncthing/data
+
+Check if a stopped instance stays stopped after an update
+    [Teardown]    Start syncthing again
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user stop syncthing.service
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    Update to the same image
+    FOR    ${unit}    IN    syncthing.service    syncthing-app.service
+        ${out} =    Execute Command    runagent -m ${module_id} systemctl --user is-active ${unit}
+        Should Be Equal    ${out}    inactive    ${unit} runs after the update
+    END
 
 Check if no anonymous volume is left
     # Releases before --image-volume=ignore created one at each start

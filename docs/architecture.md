@@ -87,8 +87,8 @@ sequenceDiagram
 ```
 
 `bin/syncthing-apply-config` is idempotent. It runs from `configure-module`, from
-`update-module.d/20restart` and from the [domain events](#domain-events). It talks to the REST API
-from the node, with the API key, on `127.0.0.1:TCP_PORT`. `configure-module` and the events run it
+`update-module.d/10apply_config` and from the [domain events](#domain-events). It talks to the REST API
+from the node, with the API key, on `127.0.0.1:TCP_PORT`. `configure-module`, the update and the events run it
 under a lock, `state/apply-config.lock`, so two runs never mix.
 
 Order and rules:
@@ -231,8 +231,9 @@ restore: the core copies the whole configuration volume, sessions included, whil
 | `clone-module` | Copies the source, then configures. |
 | `destroy-module` | Closes the sync ports and releases the user domain. |
 
-`update-module.d/20restart` restarts the services, removes old anonymous volumes and runs the
-apply script. A failure of the apply script there is logged, not fatal.
+On an update, `update-module.d/10apply_config` runs the apply script while Syncthing still runs.
+A failure there is logged, not fatal. Then `20restart` restarts the running services and removes old
+anonymous volumes. A stopped instance stays stopped and gets the settings at the next save.
 
 ### Domain events
 
