@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { syncNotifications } from "../../../ui/src/lib/syncHealth.js";
+import { isRestartOver, syncNotifications } from "../../../ui/src/lib/syncHealth.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date("2026-12-26T12:00:00Z");
@@ -219,3 +219,15 @@ test("offline or never connected devices give nothing", () => {
   const status = { connected_devices: 0, devices_never_connected: 2 };
   assert.deepEqual(run({ status }), []);
 });
+
+for (const [name, error, status, expected] of [
+  ["folder states known", "", {}, true],
+  ["no folder", "", { folder_states: { up_to_date: 0, incomplete: 0, error: 0, paused: 0 } }, true],
+  ["folders not running yet", "", { folder_states: null }, false],
+  ["Syncthing stopped", "", { running: false, folder_states: null }, false],
+  ["failed read with old values", "HTTP 429", {}, false],
+]) {
+  test(`restart over: ${name}`, () => {
+    assert.equal(isRestartOver(error, { ...healthyStatus, ...status }), expected);
+  });
+}

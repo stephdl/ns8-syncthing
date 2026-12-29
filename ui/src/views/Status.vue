@@ -49,6 +49,7 @@
           <NsInfoCard
             light
             :title="$t('status.syncthing_webapp')"
+            wrapTitle
             :description="host ? host : $t('status.not_configured')"
             :icon="Wikis32"
             :loading="loading.getConfiguration"
@@ -559,7 +560,7 @@ import {
 } from "@nethserver/ns8-ui-lib";
 import ModuleTask from "@/mixins/moduleTask";
 import { servicesState } from "@/lib/services";
-import { syncNotifications } from "@/lib/syncHealth";
+import { isRestartOver, syncNotifications } from "@/lib/syncHealth";
 import RestartModuleModal from "@/components/RestartModuleModal.vue";
 import Restart20 from "@carbon/icons-vue/es/restart/20";
 import Folders32 from "@carbon/icons-vue/es/folders/32";
@@ -917,8 +918,8 @@ export default {
       if (!this.isRestarting) {
         return;
       }
-      const isAnswering = !this.error.getSyncStatus && this.syncStatus.running;
-      if (!isAnswering && this.restartReads < 5) {
+      const isOver = isRestartOver(this.error.getSyncStatus, this.syncStatus);
+      if (!isOver && this.restartReads < 5) {
         this.scheduleRestartRead();
         return;
       }
