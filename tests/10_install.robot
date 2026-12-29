@@ -99,6 +99,14 @@ Check if an unknown group is refused
     ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"ldap","user_domain":"${user_domain}","allowed_group":"missing-group","global_discovery":false,"relays":false,"backup_data":true}
     ...    allowed_group_not_found
 
+Check if a first configuration refused by Traefik can be saved again
+    Skip If    '${SCENARIO}' == 'update'    the install scenario covers a fresh instance
+    Task should fail validation    module/${module_id}/configure-module
+    ...    {"host":"127.0.0.1","lets_encrypt":false,"auth_mode":"local","admin_password":"${ADMIN_PASSWORD}","user_domain":"","allowed_group":"","global_discovery":false,"relays":false,"backup_data":true}
+    ...    host_is_not_valid_not_localhost
+    ${config} =    Get configuration
+    Should Be Empty    ${config}[host]
+
 Check if syncthing can be configured
     Configure local login
     ${config} =    Get configuration
@@ -245,3 +253,13 @@ Check if a host name used by another application is refused
     ...    domain_already_used_in_traefik
     ${config} =    Get configuration
     Should Be Equal    ${config}[host]    ${TEST_HOST}
+
+Check if a save refused by Traefik changes nothing
+    # Traefik refuses this host name, with no certificate request
+    Task should fail validation    module/${module_id}/configure-module
+    ...    {"host":"127.0.0.1","lets_encrypt":false,"auth_mode":"local","admin_password":"Other,Pass1","user_domain":"","allowed_group":"","global_discovery":true,"relays":false,"backup_data":true}
+    ...    host_is_not_valid_not_localhost
+    ${config} =    Get configuration
+    Should Be Equal    ${config}[host]    ${TEST_HOST}
+    Should Not Be True    ${config}[global_discovery]
+    Login should give    admin    ${ADMIN_PASSWORD}    204
