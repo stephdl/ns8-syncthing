@@ -19,7 +19,7 @@ Client API
     ...    curl -s -f --max-time 20 -X ${method} -H 'X-API-Key: ${CLIENT_KEY}' -H 'Content-Type: application/json' ${body} http://${CLIENT_GUI}${path}
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}    0    ${method} ${path}: ${out}
-    ${response} =    Evaluate    json.loads('''${out}''') if '''${out}'''.strip() else None    modules=json
+    ${response} =    Evaluate    json.loads($out) if $out.strip() else None    modules=json
     RETURN    ${response}
 
 Client answers

@@ -104,9 +104,7 @@ Check if syncthing can be configured
     Should Not Be True    ${config}[relays]
 
 Check if the services are running
-    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user is-active syncthing.service syncthing-app.service
-    ...    return_rc=True    return_stdout=False
-    Should Be Equal As Integers    ${rc}    0
+    Services are active
     Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
 
 Check if the settings reach syncthing
@@ -149,9 +147,7 @@ Check if the settings survive the update
 
 Check if the device, the folders and the files survive the update
     # Right after the writes in the install scenario, after the update in the other one
-    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user is-active syncthing.service syncthing-app.service
-    ...    return_rc=True    return_stdout=False
-    Should Be Equal As Integers    ${rc}    0
+    Services are active
     Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
     ${status} =    Get sync status
     Should Be Equal    ${status}[device_id]    ${device_id_before_update}

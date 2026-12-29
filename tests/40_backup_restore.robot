@@ -148,15 +148,6 @@ Remove the second domain
         END
     END
 
-Services are active
-    [Arguments]    ${instance}
-    # With several units, is-active succeeds as soon as one is active
-    FOR    ${unit}    IN    syncthing.service    syncthing-app.service
-        ${rc} =    Execute Command    runagent -m ${instance} systemctl --user is-active ${unit}
-        ...    return_rc=True    return_stdout=False
-        Should Be Equal As Integers    ${rc}    0    ${unit} is not active on ${instance}
-    END
-
 Instance is like its source
     [Arguments]    ${instance}    ${expected_file}
     ${config} =    Get configuration    ${instance}
