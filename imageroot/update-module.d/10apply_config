@@ -1,0 +1,17 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Nethesis S.r.l.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+set -e
+
+# Redirect any output to the journal (stderr)
+exec 1>&2
+
+# The settings go through the Syncthing API: write them while it still runs, 20restart loads them
+if systemctl --user -q is-active syncthing-app.service; then
+    # A directory outage keeps the previous login rules: warn, the update goes on
+    flock apply-config.lock runagent syncthing-apply-config || echo "syncthing-apply-config failed, see the messages above"
+fi

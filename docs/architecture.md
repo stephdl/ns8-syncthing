@@ -75,8 +75,9 @@ sequenceDiagram
     participant L as ldapproxy
     UI->>C: host, auth_mode, password, domain, group, toggles
     C->>C: 01 validate host, 02 validate password, domain, group
+    C->>C: 05 Traefik route
     C->>C: 10 save environment, pending password, state-exclude.conf
-    C->>C: 20 Traefik route, 30 bind user domain
+    C->>C: 30 bind user domain
     C->>A: 80 start services, run apply
     A->>S: wait for /rest/noauth/health
     A->>S: PATCH options, default folder path
@@ -87,8 +88,8 @@ sequenceDiagram
 ```
 
 `bin/syncthing-apply-config` is idempotent. It runs from `configure-module`, from
-`update-module.d/20restart` and from the [domain events](#domain-events). It talks to the REST API
-from the node, with the API key, on `127.0.0.1:TCP_PORT`. `configure-module` and the events run it
+`update-module.d/10apply_config` and from the [domain events](#domain-events). It talks to the REST API
+from the node, with the API key, on `127.0.0.1:TCP_PORT`. `configure-module`, the update and the events run it
 under a lock, `state/apply-config.lock`, so two runs never mix.
 
 Order and rules:
@@ -224,15 +225,19 @@ restore: the core copies the whole configuration volume, sessions included, whil
 | Action | Role |
 | --- | --- |
 | `create-module` | Creates the API key, generates the device keys and a random admin password, opens the sync ports. |
-| `configure-module` | Validates, saves the environment, sets the route, binds the user domain, starts the services, runs the apply script. |
+| `configure-module` | Validates, sets the route, saves the environment, binds the user domain, starts the services, runs the apply script. |
 | `get-configuration` | Returns the settings, the sync ports, the route state and the user domains. |
 | `get-sync-status` | Returns the device ID, the Syncthing version, the folder and device counts, and the sync health. |
 | `restore-module` | Restores the settings, then configures. |
 | `clone-module` | Copies the source, then configures. |
 | `destroy-module` | Closes the sync ports and releases the user domain. |
 
-`update-module.d/20restart` restarts the services, removes old anonymous volumes and runs the
-apply script. A failure of the apply script there is logged, not fatal.
+Traefik can refuse the route, for example when a certificate cannot be obtained. The route is set
+first, so a refused save leaves the old host name and login in place.
+
+On an update, `update-module.d/10apply_config` runs the apply script while Syncthing still runs.
+A failure there is logged, not fatal. Then `20restart` restarts the running services and removes old
+anonymous volumes. A stopped instance stays stopped and gets the settings at the next save.
 
 ### Domain events
 

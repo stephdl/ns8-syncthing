@@ -6,6 +6,11 @@
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 
+// Syncthing answers before its folders run: their states are null for a moment
+export function isRestartOver(error, syncStatus) {
+  return !error && syncStatus.running && !!syncStatus.folder_states;
+}
+
 // The warnings and infos of the Status page, in display order
 export function syncNotifications({
   loading,

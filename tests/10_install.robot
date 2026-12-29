@@ -28,6 +28,12 @@ Status should have all its fields
     ${expected} =    Evaluate    sorted(['running', 'device_id', 'version', 'folders', 'devices', 'connected_devices'] + $HEALTH_FIELDS)
     Should Be Equal    ${fields}    ${expected}
 
+Update to the same image
+    ${rc} =    Execute Command
+    ...    api-cli run update-module --data '{"force":true,"module_url":"${IMAGE_URL}","instances":["${module_id}"]}'
+    ...    return_rc=True  return_stdout=False
+    Should Be Equal As Integers    ${rc}  0
+
 Sync health is complete
     ${status} =    Get sync status
     # The folder states are null while Syncthing starts its folders
@@ -93,6 +99,14 @@ Check if an unknown group is refused
     ...    {"host":"${TEST_HOST}","lets_encrypt":false,"auth_mode":"ldap","user_domain":"${user_domain}","allowed_group":"missing-group","global_discovery":false,"relays":false,"backup_data":true}
     ...    allowed_group_not_found
 
+Check if a first configuration refused by Traefik can be saved again
+    Skip If    '${SCENARIO}' == 'update'    the install scenario covers a fresh instance
+    Task should fail validation    module/${module_id}/configure-module
+    ...    {"host":"127.0.0.1","lets_encrypt":false,"auth_mode":"local","admin_password":"${ADMIN_PASSWORD}","user_domain":"","allowed_group":"","global_discovery":false,"relays":false,"backup_data":true}
+    ...    host_is_not_valid_not_localhost
+    ${config} =    Get configuration
+    Should Be Empty    ${config}[host]
+
 Check if syncthing can be configured
     Configure local login
     ${config} =    Get configuration
@@ -104,9 +118,7 @@ Check if syncthing can be configured
     Should Not Be True    ${config}[relays]
 
 Check if the services are running
-    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user is-active syncthing.service syncthing-app.service
-    ...    return_rc=True    return_stdout=False
-    Should Be Equal As Integers    ${rc}    0
+    Services are active
     Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
 
 Check if the settings reach syncthing
@@ -149,9 +161,7 @@ Check if the settings survive the update
 
 Check if the device, the folders and the files survive the update
     # Right after the writes in the install scenario, after the update in the other one
-    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user is-active syncthing.service syncthing-app.service
-    ...    return_rc=True    return_stdout=False
-    Should Be Equal As Integers    ${rc}    0
+    Services are active
     Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
     ${status} =    Get sync status
     Should Be Equal    ${status}[device_id]    ${device_id_before_update}
@@ -168,11 +178,30 @@ Check if the admin logs in after the update
     Login should give    admin    Wrong,Pass1    403
 
 Check if the settings still reach syncthing after the update
-    # update-module runs the apply script again: the options must stay as configured
     ${options} =    Instance API    GET    /rest/config/options
     Should Not Be True    ${options}[globalAnnounceEnabled]
     Should Not Be True    ${options}[relaysEnabled]
     Should Contain    ${options}[listenAddresses]    tcp://0.0.0.0:${sync_tcp}
+
+Check if an update writes the module settings again
+    # A value that differs from the module, like one a new release changes
+    Instance API    PATCH    /rest/config/defaults/folder    {"path":"/var/syncthing/old"}
+    Update to the same image
+    Services are active
+    Wait Until Keyword Succeeds    60 seconds    3 seconds    Syncthing is running
+    ${defaults} =    Instance API    GET    /rest/config/defaults/folder
+    Should Be Equal    ${defaults}[path]    /var/syncthing/data
+
+Check if a stopped instance stays stopped after an update
+    [Teardown]    Start syncthing again
+    ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user stop syncthing.service
+    ...    return_rc=True    return_stdout=False
+    Should Be Equal As Integers    ${rc}    0
+    Update to the same image
+    FOR    ${unit}    IN    syncthing.service    syncthing-app.service
+        ${out} =    Execute Command    runagent -m ${module_id} systemctl --user is-active ${unit}
+        Should Be Equal    ${out}    inactive    ${unit} runs after the update
+    END
 
 Check if no anonymous volume is left
     # Releases before --image-volume=ignore created one at each start
@@ -224,3 +253,13 @@ Check if a host name used by another application is refused
     ...    domain_already_used_in_traefik
     ${config} =    Get configuration
     Should Be Equal    ${config}[host]    ${TEST_HOST}
+
+Check if a save refused by Traefik changes nothing
+    # Traefik refuses this host name, with no certificate request
+    Task should fail validation    module/${module_id}/configure-module
+    ...    {"host":"127.0.0.1","lets_encrypt":false,"auth_mode":"local","admin_password":"Other,Pass1","user_domain":"","allowed_group":"","global_discovery":true,"relays":false,"backup_data":true}
+    ...    host_is_not_valid_not_localhost
+    ${config} =    Get configuration
+    Should Be Equal    ${config}[host]    ${TEST_HOST}
+    Should Not Be True    ${config}[global_discovery]
+    Login should give    admin    ${ADMIN_PASSWORD}    204

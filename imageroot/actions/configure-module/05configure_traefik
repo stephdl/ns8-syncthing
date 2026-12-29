@@ -12,6 +12,7 @@ import agent
 
 data = json.load(sys.stdin)
 
+# Traefik can refuse the route: set it before the settings are saved, so a refusal changes nothing
 set_route_data = {
     "instance": os.environ["MODULE_ID"],
     "url": "http://127.0.0.1:" + os.environ["TCP_PORT"],

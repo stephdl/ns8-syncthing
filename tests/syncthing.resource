@@ -39,6 +39,15 @@ Syncthing is running
     ${status} =    Get sync status    ${instance}
     Should Be True    ${status}[running]
 
+Services are active
+    [Arguments]    ${instance}=${module_id}
+    # With several units, is-active succeeds as soon as one is active
+    FOR    ${unit}    IN    syncthing.service    syncthing-app.service
+        ${rc} =    Execute Command    runagent -m ${instance} systemctl --user is-active ${unit}
+        ...    return_rc=True    return_stdout=False
+        Should Be Equal As Integers    ${rc}    0    ${unit} is not active on ${instance}
+    END
+
 Start syncthing again
     ${rc} =    Execute Command    runagent -m ${module_id} systemctl --user start syncthing.service
     ...    return_rc=True    return_stdout=False
@@ -73,7 +82,7 @@ Instance API
     ${out}    ${rc} =    Execute Command    runagent -m ${instance} python3 /tmp/st-api.py ${method} ${path} ${arg}
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}    0    ${out}
-    ${response} =    Evaluate    json.loads('''${out}''')    modules=json
+    ${response} =    Evaluate    json.loads($out)    modules=json
     RETURN    ${response}
 
 Instance file
