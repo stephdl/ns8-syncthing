@@ -1,5 +1,7 @@
 # Architecture
 
+**English** · [Français](fr/architecture.md) · [Español](es/architecture.md) · [Italiano](it/architecture.md) · [Deutsch](de/architecture.md)
+
 This page is for developers and for administrators who debug the module.
 
 ## Network
@@ -105,8 +107,8 @@ Order and rules:
    and the `static` mode in one call. It never stores this password, and `ADMIN_PASSWORD_SET`
    does not change.
 3. Login mode: the group is resolved before any change. If the directory does not answer, or
-   `AUTH_MODE=ldap` has no domain or group, the previous login rules stay and the script exits
-   1. From `configure-module` that fails the task, after the environment is saved.
+   `AUTH_MODE=ldap` has no domain or group, the previous login rules stay and the script
+   exits 1. From `configure-module` that fails the task, after the environment is saved.
 
 A copy and a domain event run the script with `--no-check`. The directory is then never a reason
 to fail:

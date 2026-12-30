@@ -1,5 +1,7 @@
 # ns8-syncthing
 
+**English** · [Français](README.fr.md) · [Español](README.es.md) · [Italiano](README.it.md) · [Deutsch](README.de.md)
+
 [Syncthing](https://syncthing.net) for [NethServer 8](https://github.com/NethServer/ns8-core).
 Syncthing keeps folders in sync between computers, phones and servers, peer to peer and
 encrypted. The NS8 instance is an always-on device the others sync with.
@@ -96,3 +98,10 @@ of the Settings page and of its host name lock, the translation keys, and the se
 the warnings of the Status page. Run them with `tests/unit/run.sh`: only podman is needed.
 `tests/unit/run.sh ui` runs the tests of the browser code only. The
 [Publish images](.github/workflows/publish-images.yml) workflow runs them before the image build.
+
+## Translations
+
+The UI is translated into English, French, Italian, German, Spanish, Portuguese, Brazilian
+Portuguese and Basque, in `ui/public/i18n/<lang>/translation.json`. This README and the pages
+of `docs/` are translated into French, Spanish, Italian and German, in `README.<lang>.md` and
+`docs/<lang>/`.
